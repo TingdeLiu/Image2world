@@ -25,6 +25,7 @@ jobs:
           cache: npm
 
       - run: npm run check:privacy
+      - run: npm run check:docs
 
       - run: npm ci
 

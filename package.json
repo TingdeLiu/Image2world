@@ -19,7 +19,8 @@
     "test:usd": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/usd-export/run.mts --pytest",
     "test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --test \"src/**/*.test.ts\"",
     "check:privacy": "node scripts/check-privacy.mjs",
-    "check": "npm run check:privacy && npm run lint && npm run typecheck && npm run test && npm run build"
+    "check:docs": "node scripts/check-docs.mjs",
+    "check": "npm run check:privacy && npm run check:docs && npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

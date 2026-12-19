@@ -1,5 +1,7 @@
 # Image2World 使用指南
 
+[English](README.md) · [文档索引](docs/README.md) · [系统架构](docs/ARCHITECTURE.md) · [贡献指南](.github/CONTRIBUTING.md)
+
 **用一张照片、多张照片配合提示词，或一段走拍视频，搭建可以漫游和测试导航路线的 3D 场景。**
 一张照片就能开始。如果要复原真实房间的门口、拐角和遮挡区域，建议从不同位置拍摄重叠照片或一段连续视频。
 
@@ -19,7 +21,7 @@ npm run demo
 打开 [Demo Office](http://127.0.0.1:3000/demo-office)，点击画面，用 **W A S D**
 移动，鼠标转向，**Space** 跳跃。**FPS** 模式有重力和碰撞，**Fly** 模式方便检查模型。
 
-这个示例由 World Labs Marble 根据[一张办公室照片](./public/worlds/demo-office/source/0-source.png)生成。
+这个示例由 World Labs Marble 根据[一张办公室照片](public/worlds/demo-office/source/0-source.png)生成。
 转身看到的走廊是模型推测的，不能据此推断原房间的真实布局。
 
 > **Marble 用户请先备份。** [World Labs 公告](https://platform.worldlabs.ai/)确认，
@@ -29,7 +31,7 @@ npm run demo
 
 ## 验证导航路线
 
-![办公室导航地图。左图为 5.27 米的 A* 规划路线，右图中 21 个视点有 3 个位于最大连通分量之外。](./docs/media/demo-navigation.svg)
+![办公室导航地图。左图为 5.27 米的 A* 规划路线，右图中 21 个视点有 3 个位于最大连通分量之外。](docs/media/demo-navigation.svg)
 
 场景里有两类数据。高斯泼溅（Gaussian splat）决定你看到什么，碰撞网格决定角色或机器人会撞到什么。
 项目可以从碰撞网格生成占据地图，再用地图做路径规划。仓库已附带两张地图，下面的检查不需要 Isaac Sim、ROS 或 GPU。
@@ -57,8 +59,8 @@ python scripts/isaac-sim/benchmark_navigation.py --world demo-office --world ref
 | 人工搭建的五房间对照场景 `reference-rooms` | 212 | 100 | 5/5 |
 
 办公室输出 `FAIL` 是预期的评测结果。脚本读取已有地图，不重新建图。
-项目此前的 [Isaac Sim 实验](./docs/ISAAC_SIM.md)中，8 个重建或生成场景里有 3 个跑通了建图、
-Nav2 规划和机器人仿真行走，尚无场景通过[全部 VLN 训练检查](./docs/NAVIGATION_VALIDATION.md)。
+项目此前的 [Isaac Sim 实验](docs/guides/ISAAC_SIM.md)中，8 个重建或生成场景里有 3 个跑通了建图、
+Nav2 规划和机器人仿真行走，尚无场景通过[全部 VLN 训练检查](docs/guides/NAVIGATION_VALIDATION.md)。
 请勿用模型补出的通道直接指导实体机器人行走。
 
 ## 创建场景
@@ -67,7 +69,7 @@ Nav2 规划和机器人仿真行走，尚无场景通过[全部 VLN 训练检查
 
 ### 准备本地推理服务
 
-本地单图路线需要 [Python 后端及 Apple SHARP](./backend/README.md)，建议使用支持 CUDA 的 GPU。
+本地单图路线需要 [Python 后端及 Apple SHARP](backend/README.md)，建议使用支持 CUDA 的 GPU。
 初次运行可能下载数 GB 权重。当前单图流程直接重建整张照片，无需先安装 SAM 或 TripoSR 来提取家具。
 
 在仓库根目录另开一个终端，启动已经配置好的环境。
@@ -93,10 +95,10 @@ python backend/server.py
 | 1–8 张照片，提示词可选 | 选择 **Cloud · Atlas**，按[多图与提示词](#多图与提示词)配置，使用个人密钥付费生成。 |
 
 视频训练依赖 Windows 和单独配置的 WSL 环境。请先核对
-[训练脚本的发行版和虚拟环境路径](./backend/tools/splatfacto_prototype.py)，并阅读
-[拍摄与重建说明](./docs/VIDEO_RECONSTRUCTION.md)。建议缓慢穿过门口和转角，让相邻画面有重叠。
+[训练脚本的发行版和虚拟环境路径](backend/tools/splatfacto_prototype.py)，并阅读
+[拍摄与重建说明](docs/guides/VIDEO_RECONSTRUCTION.md)。建议缓慢穿过门口和转角，让相邻画面有重叠。
 预览后可选择 **Continue refining** 续训、**Use preview** 采用预览，或 **Discard** 放弃发布。
-[分阶段重建说明](./docs/STAGED_RECONSTRUCTION.md)介绍了检查点和发布重试。
+[分阶段重建说明](docs/guides/STAGED_RECONSTRUCTION.md)介绍了检查点和发布重试。
 
 ### 保存与编辑
 
@@ -110,7 +112,7 @@ python backend/server.py
 
 - **查看外观**。使用 [Blender 5.3](https://www.blender.org/download/releases/5-3/) 直接导入
   `public/worlds/demo-office/output/world/0-world-500k.spz`。也支持高斯 PLY。
-- **查看碰撞几何**。完成 [USD 环境配置](./scripts/usd-export/README.md#setup) 后，运行
+- **查看碰撞几何**。完成 [USD 环境配置](scripts/usd-export/README.md#setup) 后，运行
   `npm run export:usd -- demo-office --no-splat --up-axis z --out demo-office-mesh.usdz`。
   用 Blender 打开 `demo-office-mesh.usdz`。此命令省略高斯背景。
 - **添加道具**。用 Blender 导出包含材质的单文件 GLB，保存到自己场景的
@@ -221,7 +223,7 @@ python -m backend.tools.assess_routes public/worlds/<slug>
 
 在四个公开房间中，生成场景里达标的 94 个目标只有 16 个全程得到扫描支持。优先复核规则标出
 78 个未通过目标中的 74 个，漏掉 4 个。规则参考了这批案例，不能据此推断新房间的准确率。
-详见[逐场景结果、另抽 128 条路线的检验和自定义路线格式](./docs/ROUTE_CONFIDENCE.md)。
+详见[逐场景结果、另抽 128 条路线的检验和自定义路线格式](docs/guides/ROUTE_CONFIDENCE.md)。
 
 ### 对照真实扫描验证可通行面积
 

@@ -1,7 +1,7 @@
 # Image2World 实现说明
 
 > 本文讲解**这个项目是如何工作的**——架构、数据流、坐标系，以及那些「为什么是这样做的」。
-> 按时间顺序的迭代记录见 [`PROJECT_REPORT.md`](../PROJECT_REPORT.md)，计划见 [`project_roadmap.md`](../project_roadmap.md)。
+> [文档索引](../README.md) · [项目路线图](../../README.md#roadmap)
 
 ---
 
@@ -9,7 +9,7 @@
 
 **从一张或多张照片构建能用 WASD 漫游的三维空间。Atlas 支持提示词，并在发布前验证一条导航路线。**
 
-视频输入使用单独的[视频重建流程](./VIDEO_RECONSTRUCTION.md)。
+视频输入使用单独的[视频重建流程](../guides/VIDEO_RECONSTRUCTION.md)。
 
 注意重点是**空间本身**，不是空间里可以踢来踢去的家具——这个定位是经过一轮弯路才确立的，见 §7.1。
 
@@ -71,8 +71,8 @@ graph TD
 
 ### 3.2 云端管线（World Labs Atlas）
 
-[生成协调器](../src/app/api/generate/route.ts)负责保存原始照片、启动 CPU 检查、调用
-[Atlas 客户端](../src/app/api/generate/atlas.ts)并发布世界。这里使用
+[生成协调器](../../src/app/api/generate/route.ts)负责保存原始照片、启动 CPU 检查、调用
+[Atlas 客户端](../../src/app/api/generate/atlas.ts)并发布世界。这里使用
 [World Labs 的任务接口](https://docs.atlas.worldlabs.ai/task-overview)，各任务用资产 ID 串联。
 
 1. 先用 Pillow 解码全部照片，确认实际格式，以首图宽高比选择统一的相机分辨率。
@@ -82,9 +82,9 @@ graph TD
    多图无描述时跳过这一步。`0-world-cameras.json` 用 `captured` 和 `generated` 标记来源。
 4. 将所有视角交给 `posedImages2Splats`，保存所选质量的 SPZ。将同一资产交给
    `splats2Mesh`，请求无纹理 GLB 以生成碰撞网格。
-5. [导航程序](../backend/tools/atlas_navigation.py)依据用户提供的镜头离地高度校准尺度。
+5. [导航程序](../../backend/tools/atlas_navigation.py)依据用户提供的镜头离地高度校准尺度。
    至少两个不同实拍机位且占总数三分之二以上给出一致估计时，使用中位数。否则先检查首图下方的
-   局部地面，再考虑房间主要地面。[碰撞处理](../backend/tools/atlas_obstacles.py)合并重合顶点，
+   局部地面，再考虑房间主要地面。[碰撞处理](../../backend/tools/atlas_obstacles.py)合并重合顶点，
    移除重合面和退化面，并将离地 0.12 至 1.6 米内的三角面裁剪后投影到地图。
    10 厘米和 5 厘米栅格分别检测地面支撑与净空，对障碍和未知区域预留 25 厘米半径。
    每张候选地图独立选择起点并用 A* 规划到远端，再按起点连通面积、机位覆盖与起点偏移选图。
@@ -103,7 +103,7 @@ graph TD
 | 验收 | 尽量生成碰撞体和地图 | 发布前必须通过网格路径检查 |
 
 导航检查针对重建出的几何。要复原真实的门口和过道，优先使用重叠实拍照片。
-模型生成的通道仍需核实。实机或仿真验证见[导航验证说明](./NAVIGATION_VALIDATION.md)。
+模型生成的通道仍需核实。实机或仿真验证见[导航验证说明](../guides/NAVIGATION_VALIDATION.md)。
 
 ---
 
@@ -312,7 +312,7 @@ python backend/server.py
 npm run dev -- --hostname 127.0.0.1
 ```
 
-访问 `http://127.0.0.1:3000`。只用 Atlas 时跳过终端 1，按[多图与提示词](../USAGE.md#多图与提示词)准备 CPU 环境。
+访问 `http://127.0.0.1:3000`。只用 Atlas 时跳过终端 1，按[多图与提示词](../../README.zh-CN.md#多图与提示词)准备 CPU 环境。
 
 ### 质量门禁
 

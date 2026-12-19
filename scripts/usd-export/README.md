@@ -9,7 +9,7 @@ relying on it:
 
 | Target | Splat | Meshes / lights / physics |
 | --- | --- | --- |
-| **Isaac Sim 6.0.1** | yes, in the [project's simulator tests](../../docs/ISAAC_SIM.md#which-isaac-sim) | yes |
+| **Isaac Sim 6.0.1** | yes, in the [project's simulator tests](../../docs/guides/ISAAC_SIM.md#which-isaac-sim) | yes |
 | **Isaac Sim 5.1** | **no** — ships OpenUSD 24.05, verified: `UsdVol.ParticleField3DGaussianSplat` does not exist and no gsplat extension is bundled | yes |
 | Omniverse RTX (Kit 108+ / OpenUSD 26.03+) | yes | yes |
 | Houdini Solaris (via [houdini-gsplat](https://github.com/plattipus/houdini-gsplat)) | yes | yes |

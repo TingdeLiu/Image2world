@@ -97,7 +97,7 @@ one no *captured* world here clears. It lays a viewpoint graph over the map, jud
 five criteria, and draws it. No two worlds fail on the same one: `marble-office`
 has the scale (99 viewpoints, 100 episodes) and fails on detour alone at 1.12;
 `marble-from-photo-7y19ti` fails on episode yield alone. See
-[docs/ISAAC_SIM.md](../../docs/ISAAC_SIM.md) for the criteria and the three ways the
+[docs/ISAAC_SIM.md](../../docs/guides/ISAAC_SIM.md) for the criteria and the three ways the
 gate was wrong before it was right — one of which was depressing every number on
 the page.
 

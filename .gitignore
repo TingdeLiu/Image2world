@@ -38,8 +38,20 @@ scan-checksums.csv
 # vercel
 .vercel
 
-# claude code local machine settings (launch.json is shared)
-.claude/settings.local.json
+# Local agent settings and internal working notes
+/.claude/
+/PROJECT_REPORT.md
+/project_roadmap.md
+/architecture.md
+
+# Local capture data
+*.pcd
+*.las
+*.laz
+*.e57
+*.bag
+*.mcap
+*.npz
 
 # typescript
 *.tsbuildinfo

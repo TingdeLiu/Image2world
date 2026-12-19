@@ -7,7 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## Checking what is actually installed
 
 The block above once pointed at `node_modules/next/dist/docs/`. **That directory
-does not exist in this install** (Next 15.5.19), so nobody should go looking for
+does not exist in this install** (Next 15.5.31), so nobody should go looking for
 it. What is there:
 
 ```bash
@@ -27,8 +27,8 @@ Four things in this version that have already cost time here:
   `/api/b` — each gets its own instance. Cross-route coordination has to go
   through a file or a real store. Unit tests cannot catch this, because they
   import the module once; see `src/utils/generationJobs.ts` for the shape that
-  works, and PROJECT_REPORT §3.25 for how it failed first.
+  works.
 - **`middleware.ts` runs on the Edge runtime**, where `node:crypto` and `Buffer`
   do not exist. `src/utils/auth.ts` is on Web Crypto for exactly this reason
-  (PROJECT_REPORT §3.26), and must stay that way as long as the middleware
+  and must stay that way as long as the middleware
   imports it.

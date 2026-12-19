@@ -18,7 +18,7 @@ starts from the original generation and does not bake editor objects into it.
 
 ## Run locally
 
-Use the [Atlas CPU dependencies](../README.md#world-labs-atlas) and a
+Use the [Atlas CPU dependencies](ATLAS.md) and a
 generated Atlas world with its original photos, poses, navigation export and
 walkable map. The commands read local files and print JSON. No API key, GPU
 or reference scan is required. The bundled Marble office lacks Atlas poses.
@@ -43,7 +43,7 @@ coordinates with positions on your own map.
 New builds save the initial result in `output/world/0-world-walkable.json`
 under `route_confidence` and in `export/<slug>-navmap.json` under
 `routeConfidence`. Missing or unrecognized reports leave the original path
-visible. To refresh older exports, [rebuild a copy](../README.md#world-labs-atlas)
+visible. To refresh older exports, [rebuild a copy](ATLAS.md)
 from a complete, unedited Atlas world.
 
 ## Reading the evidence
@@ -141,7 +141,7 @@ for those paths are the historical replay outcomes. The second sample used
 new plans and the new map scale. Predictions were saved before matching
 them to scan labels. Registration used paired camera centers with horizontal
 rotation and translation only. We checked the full path at 1 cm intervals
-including the final point against [scan-supported floor](../backend/tools/scan_navigation.py).
+including the final point against [scan-supported floor](../../backend/tools/scan_navigation.py).
 
 Both samples use the same rooms. No room was held out. The results describe
 review workload on these cases. They do not measure performance in unseen

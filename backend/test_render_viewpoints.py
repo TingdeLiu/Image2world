@@ -1,6 +1,6 @@
 """Tests for the CPU half of `render_viewpoints.py`: reading the PLY and moving
 the gaussians into the viewer frame. The rasteriser itself needs CUDA and is
-checked by rendering (docs/ISAAC_SIM.md); what goes into it is checked here,
+checked by rendering (docs/guides/ISAAC_SIM.md); what goes into it is checked here,
 because a wrong quaternion renders a plausible-looking but smeared world.
 """
 from __future__ import annotations
