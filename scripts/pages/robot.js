@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // A cutaway of the same captured splats keeps the roof out of the chase camera.
-export async function makeTour(scene, office, SplatMesh, points, height, scale) {
+export async function makeTour(scene, office, SplatMesh, points, height, scale, cameraClear) {
   // Fit the near-floor layer of this office in 10 cm bins. Reject furniture.
   const bins = new Map()
   const key = (x,z) => x*1000+z
@@ -20,8 +20,19 @@ export async function makeTour(scene, office, SplatMesh, points, height, scale) 
   const cut = new SplatMesh({constructSplats: splats => {
     office.forEachSplat((_, center, size, rotation, alpha, color) => {
       const y = height - center.y * scale
-      if (y < -.14 || y > 1.24 || Math.abs(center.x) > 3.9 ||
-          center.z < -1.6 || center.z > 5 || size.length() > .65) return
+      // The office ceiling slopes from ~2.50 m to 2.58 m, with a
+      // suspended light layer just below it. Keep walls to the ceiling trim.
+      const ceiling = 2.405 + .018*T.MathUtils.clamp(center.z*scale,-1,5)
+      // Project distant scenery onto the window plane in the overhead copy.
+      // Keep the original viewing rays so the windows still have a backdrop.
+      if (y >= ceiling || y < -.14) return
+      const depth = (center.z+.45*center.x)*scale
+      if (depth > 4.65 && center.z*scale > 3) {
+        const ratio = 4.65/depth
+        splats.pushSplat(center.clone().multiplyScalar(ratio),size.clone().multiplyScalar(ratio),
+          rotation,alpha,color)
+        return
+      }
       if (y>-.035 && y<.045 && alpha>.1) {
         const id = key(Math.round(center.x*scale*10),Math.round(-center.z*scale*10))
         if (!bins.has(id)) bins.set(id,{sum:0,count:0})
@@ -119,16 +130,22 @@ export async function makeTour(scene, office, SplatMesh, points, height, scale) 
     const delta = at(d+.4).sub(at(d-.4))
     return Math.atan2(delta.x,delta.z)
   }
-  function stride(distance,progress,heading) {
+  function stride(distance,progress,heading,driver) {
     const cycle = distance/.48
-    const weight = Math.min(1,progress*22,(1-progress)*22)
+    const weight = driver ? driver.motion : Math.min(1,progress*22,(1-progress)*22)
     body.position.y = .46 + .008*Math.cos(cycle*4*Math.PI)*weight
     for (const {side,end,z,upper,lower,knee,pad,contact} of legs) {
       const phase = cycle + (side===end ? 0 : .5)
-      const t = phase%1
+      const t = phase-Math.floor(phase)
       const swing = Math.max(0,2*t-1)
       const anchor = distance + (.25-t)*.48
       function plant(d) {
+        if (driver) {
+          const foot = new T.Vector3(side*.185,0,z+(d-distance)*weight)
+          const world = foot.clone().applyAxisAngle(up,heading).add(rover.position)
+          foot.y = floor(world.x,world.z)-rover.position.y
+          return foot
+        }
         const fixed = new T.Vector3(side*.185,0,z).applyAxisAngle(up,direction(d)).add(at(d))
         fixed.y = floor(fixed.x,fixed.z)
         return fixed.sub(rover.position).applyAxisAngle(up,-heading)
@@ -157,25 +174,26 @@ export async function makeTour(scene, office, SplatMesh, points, height, scale) 
   beacon.position.copy(route.at(-1))
   group.add(beacon)
   const aim = new T.Vector3(), eye = new T.Vector3()
-  const overview = new T.Vector3(-.6,.1,-1.7)
+  const overview = new T.Vector3(-.6,.6,-1.7)
   const smooth = T.MathUtils.smoothstep
-  return (camera, point, mode, progress, yaw, pitch, reveal) => {
+  return (camera, point, mode, progress, yaw, pitch, reveal, driver) => {
     office.visible = mode === 'First person'
     group.visible = !office.visible
     if (office.visible) return
     const [x,y,,,distance] = point
     rover.position.set(x,floor(x,-y),-y)
-    const heading = direction(distance)
+    const heading = driver?.heading ?? direction(distance)
     rover.rotation.y = heading
-    stride(distance,progress,heading)
+    stride(distance,progress,heading,driver)
     const follow = mode === 'Follow' ? 1 : mode === 'Overview' ? 0 :
       smooth(progress,0,.22)*(1-smooth(progress,.84,1))
     const angle = heading + Math.PI + yaw + .53
     const radius = Math.max(4.35,4.7 / camera.aspect)
     const orbit = yaw - .38 + (mode === 'Auto tour' ? progress*1.2 : 0)
-    eye.set(Math.sin(orbit)*radius, radius*1.12, Math.cos(orbit)*radius).add(overview)
+    eye.set(Math.sin(orbit)*radius*.56, radius*1.56, Math.cos(orbit)*radius*.56).add(overview)
     const chase = new T.Vector3(x+Math.sin(angle)*1.72,1.04,-y+Math.cos(angle)*1.72)
     eye.lerp(chase,follow)
+    eye.y += Math.sin(Math.PI*follow)*1.3
     aim.copy(overview).lerp(new T.Vector3(x,.33,-y),follow)
     eye.y += pitch * (1.2 - follow*.48)
     if (reveal < 1) {
@@ -183,6 +201,28 @@ export async function makeTour(scene, office, SplatMesh, points, height, scale) 
       eye.lerp(new T.Vector3(0,height,0),1-lift)
       eye.y += Math.sin(Math.PI*lift)*.75
       aim.lerp(new T.Vector3(0,height,-2.5),1-lift)
+    }
+    // Use the roofless copy only while the camera is outside the room.
+    const indoors = follow > .96 && reveal === 1
+    office.visible = indoors
+    cut.visible = grid.visible = !indoors
+    rover.visible = true
+    if (indoors) {
+      eye.y = T.MathUtils.clamp(eye.y,.76,1.9)
+      const delta = eye.clone().sub(aim)
+      const wanted = delta.length()
+      delta.normalize()
+      for (let d=.05;d<wanted;d+=.05) {
+        if (cameraClear(x+delta.x*d,y-delta.z*d)) continue
+        eye.copy(aim).addScaledVector(delta,Math.max(.15,d-.08))
+        break
+      }
+      // With a wall immediately behind the robot, use its forward view.
+      if (eye.distanceTo(aim)<.82) {
+        rover.visible = false
+        eye.set(x,.85,-y)
+        aim.set(x-Math.sin(angle),.66+pitch*.3,-y-Math.cos(angle))
+      }
     }
     camera.position.copy(eye)
     camera.lookAt(aim)

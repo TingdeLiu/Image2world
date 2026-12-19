@@ -73,6 +73,34 @@ with sync_playwright() as pw:
     page.click('#reset')
     page.wait_for_selector('text=0.00 / 5.27 m')
     if hardware:
+        # The map marker must move independently of the paused A* playback.
+        def marker():
+            return page.locator('#map').evaluate("el=>el.toDataURL()")
+        start = marker()
+        page.keyboard.down('w')
+        page.wait_for_selector('text=Manual drive')
+        page.wait_for_timeout(800)
+        page.keyboard.up('w')
+        assert marker() != start
+        page.keyboard.press('ArrowLeft')
+        page.wait_for_timeout(200)
+        stopped = marker()
+        page.wait_for_timeout(300)
+        assert marker() == stopped
+        page.locator('[data-key=s]').hover()
+        page.mouse.down()
+        page.wait_for_timeout(500)
+        page.mouse.up()
+        assert marker() != stopped
+        page.keyboard.down('s')
+        page.wait_for_selector('output:text-is("Blocked")', timeout=15000)
+        edge = marker()
+        page.wait_for_timeout(250)
+        page.keyboard.up('s')
+        assert marker() == edge
+        page.click('#play')
+        page.wait_for_function("Number(document.querySelector('input').value)>0")
+        page.click('#reset')
         page.emulate_media(reduced_motion='reduce')
         page.click('#quality')
         page.wait_for_function("!document.querySelector('input').disabled")

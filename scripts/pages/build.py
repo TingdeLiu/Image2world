@@ -47,6 +47,9 @@ print(len(points), points[0], points[-1])
 scene = json.loads((office / 'scene.json').read_text())
 out.mkdir(parents=True, exist_ok=True)
 (out / 'route.json').write_text(json.dumps(dict(points=points,
+    resolution=carte.resolution,
+    walkable=[''.join(map(str,row)) for row in free[::-1].astype(int)],
+    clear=[''.join(map(str,row)) for row in (carte.grid == navmap.FREE)[::-1].astype(int)],
     scale=scene['metricScaleFactor'], height=scene['groundPlaneOffset'])))
 for name, source in {
     'index.html': HERE / 'index.html', 'tour.js': HERE / 'tour.js',

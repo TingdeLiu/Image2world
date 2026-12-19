@@ -18,7 +18,7 @@
 
 </div>
 
-打开演示后，镜头从原图拉到斜俯视，再跟拍波士顿动力 Spot 的简化模型。拖动画面即可接管镜头，也可以拖动进度条或切换 **First person** 进入第一人称。系统启用“减少动态效果”时，点 **Play** 开始。路线按 25 厘米半径规划，未验证 Spot 真机能否通行。[查看 MP4](docs/media/robot-tour.mp4)
+打开演示后，镜头从原图拉到斜俯视，再跟拍波士顿动力 Spot 的简化模型。按 **W/S** 前进或后退，**A/D** 转向，手机上长按屏幕方向键。拖动画面环视，点 **Tour** 返回暂停时的路线。**Overview** 为展示室内布局，只去掉屋顶，保留墙面和门窗。系统启用“减少动态效果”时，点 **Play** 开始。路线按 25 厘米半径规划，未验证 Spot 真机能否通行。[查看 MP4](docs/media/robot-tour.mp4)
 
 [文档索引](docs/README.md) · [系统架构](docs/development/WORLD_FORMAT.md) · [贡献指南](.github/CONTRIBUTING.md)
 

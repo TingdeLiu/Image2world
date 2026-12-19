@@ -22,8 +22,10 @@ Full scene by default (1.92M splats, 29.2 MB) · [Light version (100k, 1.3 MB)](
 </div>
 
 The tour starts with the photo, pulls back to reveal the room and follows a
-simplified model of Boston Dynamics’ Spot. Drag to take control, scrub the
-timeline or select **First person**. With reduced motion enabled, press **Play**
+simplified model of Boston Dynamics’ Spot. Use **W/S** to walk forward or back,
+**A/D** to turn, or hold the on-screen arrows. Drag to look around. **Tour**
+returns to the paused route. **Overview** lifts the roof off the room
+to show the floor plan. With reduced motion enabled, press **Play**
 to start. The route uses a 25 cm planner radius. Spot’s physical clearance
 has not been verified. [Watch the MP4](docs/media/robot-tour.mp4)
 

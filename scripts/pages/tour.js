@@ -33,12 +33,19 @@ stage.onpointerdown = e => {
 }
 source.onclick = () => compare(original.hidden)
 async function start() {
-  const {points, scale, height} = await (await fetch('route.json')).json()
+  const {points, scale, height, walkable, clear, resolution} = await (await fetch('route.json')).json()
   const map = get('#map'), ctx = map.getContext('2d'), image = new Image()
   image.src = 'map.png'
   await image.decode()
   map.width = image.width
   map.height = image.height
+  function cell(x,y) {
+    return [points[0][2]+(x-points[0][0])/resolution,points[0][3]-(y-points[0][1])/resolution]
+  }
+  function inside(grid,x,y) {
+    const [u,v] = cell(x,y)
+    return grid[Math.floor(v)]?.[Math.floor(u)] === '1'
+  }
   const length = points.at(-1)[4]
   function draw(point) {
     ctx.drawImage(image, 0, 0)
@@ -68,11 +75,74 @@ async function start() {
   office.position.y = height
   scene.add(office)
   await office.initialized
-  const {makeTour} = await import('./robot.js?v=spot1')
-  const pose = await makeTour(scene,office,SplatMesh,points,height,scale)
+  const {makeTour} = await import('./robot.js?v=drive1')
+  const pose = await makeTour(scene,office,SplatMesh,points,height,scale,(x,y)=>inside(clear,x,y))
+  let driver = null
+  const keys = new Set()
+  const pad = get('#drive')
+  pad.hidden = false
+  function leaveDrive() {
+    keys.clear()
+    if (!driver) return
+    driver = null
+    previous = -1
+    yaw = pitch = 0
+    mode.value = 'Auto tour'
+  }
+  function takeControl(key) {
+    if (!driver) {
+      const [x,y] = point
+      const a = points[Math.max(0,i-1)], b = points[i]
+      driver = {x,y,heading:Math.atan2(b[0]-a[0],a[1]-b[1]),distance:0,motion:0}
+      if (mode.value === 'Auto tour') mode.value = 'Follow'
+      yaw = pitch = 0
+    }
+    compare(false)
+    keys.add(key)
+  }
+  const bindings = {ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',
+    KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d'}
+  window.addEventListener('keydown',e=>{
+    const key = bindings[e.code]
+    if (!key || e.ctrlKey || e.metaKey || e.altKey ||
+        (e.code.startsWith('Arrow') && [mode,range].includes(e.target))) return
+    e.preventDefault()
+    if (!e.repeat) takeControl(key)
+  })
+  window.addEventListener('keyup',e=>keys.delete(bindings[e.code]))
+  window.addEventListener('blur',()=>keys.clear())
+  for (const button of pad.querySelectorAll('button')) {
+    button.onpointerdown = e=>{
+      button.setPointerCapture(e.pointerId)
+      takeControl(button.dataset.key)
+    }
+    button.onlostpointercapture = () => keys.delete(button.dataset.key)
+  }
+  function drive(dt) {
+    const turn = Number(keys.has('a'))-Number(keys.has('d'))
+    const step = (Number(keys.has('w'))-Number(keys.has('s')))*dt*.95
+    driver.heading += turn*dt*1.95
+    let blocked = false
+    const n = Math.ceil(Math.abs(step)/.02)
+    for (let j=0;j<n;j++) {
+      const x = driver.x + Math.sin(driver.heading)*step/n
+      const y = driver.y - Math.cos(driver.heading)*step/n
+      if (!inside(walkable,x,y)) { blocked = true; break }
+      driver.x=x
+      driver.y=y
+      driver.distance+=step/n
+    }
+    driver.motion = Math.max(0,Math.min(1,driver.motion + (step && !blocked ? 1 : -1)*dt*8))
+    const {x,y,distance} = driver
+    play.textContent = 'Tour'
+    draw([x,y,...cell(x,y)])
+    get('output').value = blocked ? 'Blocked' : 'Manual'
+    return [x,y,0,0,distance]
+  }
   mode.disabled = false
   mode.onpointerdown = () => run(false)
   mode.onchange = () => {
+    if (mode.value === 'Auto tour') leaveDrive()
     yaw = pitch = 0
     compare(false)
   }
@@ -94,6 +164,7 @@ async function start() {
     pitch = Math.max(-1.45, Math.min(1.45, pitch - e.movementY * .005))
   }
   play.onclick = () => {
+    leaveDrive()
     const resume = !running
     if (!original.hidden) compare(false)
     if (progress === 1) {
@@ -104,10 +175,12 @@ async function start() {
   }
   range.onpointerdown = () => run(false)
   range.oninput = () => {
+    leaveDrive()
     progress = Number(range.value) / 1000
     compare(false)
   }
   reset.onclick = () => {
+    leaveDrive()
     progress = yaw = pitch = 0
     compare(false)
   }
@@ -123,7 +196,7 @@ async function start() {
     const reveal = Math.min(1,Math.max(0,(elapsed-1200)/3200))
     intro.hidden = elapsed >= 1950
     intro.style.opacity = 1 - THREE.MathUtils.smoothstep(elapsed,1100,1950)
-    const caption = !original.hidden ? 'Original photo' : elapsed < 1450 ? 'Original photo'
+    const caption = !original.hidden ? 'Original photo' : driver ? 'Manual drive' : elapsed < 1450 ? 'Original photo'
       : elapsed < 5000 ? '3D overview' : '3D simulation'
     if (label.textContent !== caption) label.textContent = caption
     last = now
@@ -140,11 +213,12 @@ async function start() {
       previous = progress
     }
     // Turn back towards the office before reaching the corridor wall.
-    pose(camera,point,mode.value,progress,yaw,pitch,reveal)
+    const current = driver ? drive(delta/1000) : point
+    pose(camera,current,mode.value,progress,yaw,pitch,reveal,driver)
     if (mode.value === 'First person') {
-      camera.position.set(point[0], height, -point[1])
+      camera.position.set(current[0], height, -current[1])
       const turn = THREE.MathUtils.smoothstep(progress, .64, .97)
-      camera.rotation.set(pitch, yaw + .81 * Math.min(progress * 4, 1) - Math.PI * turn, 0, 'YXZ')
+      camera.rotation.set(pitch, driver ? driver.heading + Math.PI + yaw : yaw + .81 * Math.min(progress * 4, 1) - Math.PI * turn, 0, 'YXZ')
     }
     renderer.render(scene, camera)
     requestAnimationFrame(frame)
