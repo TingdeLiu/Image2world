@@ -1,9 +1,18 @@
-# Image2World 使用指南
+<div align="center">
 
-[English](README.md) · [文档索引](docs/README.md) · [系统架构](docs/ARCHITECTURE.md) · [贡献指南](.github/CONTRIBUTING.md)
+# Image2World
 
-**用一张照片、多张照片配合提示词，或一段走拍视频，搭建可以漫游和测试导航路线的 3D 场景。**
-一张照片就能开始。如果要复原真实房间的门口、拐角和遮挡区域，建议从不同位置拍摄重叠照片或一段连续视频。
+[**English**](README.md) · **简体中文**
+
+### 把照片变成可以漫游和导航的 3D 场景
+
+<img src="./docs/media/demo-loop.webp" alt="从一张办公室照片生成场景，沿走廊漫游并转身查看身后的空间" width="820">
+
+</div>
+
+[文档索引](docs/README.md) · [系统架构](docs/development/WORLD_FORMAT.md) · [贡献指南](.github/CONTRIBUTING.md)
+
+用一张照片就能开始，也可以上传多张照片并添加提示词。如果要复原真实房间的门口、拐角和遮挡区域，建议从不同位置拍摄重叠照片或一段连续视频。
 
 [体验示例](#体验示例) · [验证导航路线](#验证导航路线) · [创建场景](#创建场景) · [Blender 与 MCP](#blender-与-mcp) · [多图与提示词](#多图与提示词)
 

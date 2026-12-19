@@ -1,6 +1,6 @@
 # Image2World documentation
 
-[English quick start](../README.md#quick-start) · [中文使用指南](../README.zh-CN.md) · [Architecture](ARCHITECTURE.md) · [Contributing](../.github/CONTRIBUTING.md)
+[English quick start](../README.md#quick-start) · [中文使用指南](../README.zh-CN.md) · [Architecture](development/WORLD_FORMAT.md) · [Contributing](../.github/CONTRIBUTING.md)
 
 ## Choose a starting point
 
@@ -23,10 +23,9 @@
 | Task | Reference |
 | --- | --- |
 | Inspect or export a scene | [OpenUSD exporter](../scripts/usd-export/README.md) · [Blender and MCP](../scripts/mcp/README.md) |
-| Understand a world directory | [Architecture and file formats](ARCHITECTURE.md) · [实现说明](development/IMPLEMENTATION.md) |
+| Understand a world directory | [Architecture and file formats](development/WORLD_FORMAT.md) · [实现说明](development/IMPLEMENTATION.md) |
 | Run a local server | [Configuration and access](development/CONFIGURATION.md) · [Tests and API examples](development/TESTING.md) |
 | Record a walkthrough | [Capture demo footage](development/CAPTURE.md) |
-| Explore experiments | [Video reconstruction algorithms](research/video-reconstruction-algorithms.md) · [GAE architecture](research/gae/architecture.md) · [Roadmap](../README.md#roadmap) |
 
 ## Keep personal data local
 

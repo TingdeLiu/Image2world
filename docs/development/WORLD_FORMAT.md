@@ -1,4 +1,4 @@
-# Architecture
+# Scene pipeline and world file format
 
 A world directory connects the web viewer, the offline map checker and the simulation tools.
 The original images, the renderable scene and the collision geometry have different roles.
@@ -54,11 +54,11 @@ public/worlds/<slug>/
 ```
 
 Keep the `<index>-<name>.<ext>` convention for versioned assets. The
-[scanner](../src/utils/worldsScanner.ts) discovers files on disk.
+[scanner](../../src/utils/worldsScanner.ts) discovers files on disk.
 Check `metric_scale_factor`, `flip_y` and `ground_plane_offset` in the
 manifest together with overrides such as `metricScaleFactor` and
 `groundPlaneOffset` in `scene.json`. The
-[implementation notes](development/IMPLEMENTATION.md) explain the transforms.
+[implementation notes](IMPLEMENTATION.md) explain the transforms.
 
 Back up whole world directories. Generated worlds are ignored by git, except
 for the bundled samples. Video jobs also keep checkpoints and evaluation

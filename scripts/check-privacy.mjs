@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean)
 const samples = /^public\/worlds\/(?:\.gitkeep$|(?:demo-office|reference-rooms)\/)/
 const localOnly = /(^|\/)(?:\.private-worlds|\.artifacts|\.env(?:\.(?!example$)[^/]*)?|atlas\.env|scan-checksums\.csv)(?:\/|$)|\.(?:pcd|las|laz|e57|bag|mcap|npz)$/i
-const internal = /^(?:\.claude\/|(?:project_report|project_roadmap|architecture)\.md$)/i
+const internal = /^(?:\.claude\/|docs\/research\/|(?:agents|claude|project_report|project_roadmap|architecture)\.md$)/i
 const blocked = tracked.filter(file =>
   internal.test(file) ||
   localOnly.test(file) ||

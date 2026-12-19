@@ -40,6 +40,9 @@ scan-checksums.csv
 
 # Local agent settings and internal working notes
 /.claude/
+/AGENTS.md
+/CLAUDE.md
+/docs/research/
 /PROJECT_REPORT.md
 /project_roadmap.md
 /architecture.md

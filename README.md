@@ -2,12 +2,14 @@
 
 # Image2World
 
+**English** · [**简体中文**](README.zh-CN.md)
+
 ### Turn photos into navigable 3D scenes
 
 Start with **one photo**, **overlapping photos and an optional prompt**, or a
 **walkthrough video**. Walk through the result, inspect collisions and plan a route on an occupancy map.
 
-[Documentation](docs/README.md) · [Try the demo](#quick-start) · [Plan a route](#plan-a-route) · [Route checks](docs/guides/ROUTE_CONFIDENCE.md) · [Blender](#blender-and-mcp) · [Atlas](#world-labs-atlas) · [中文使用指南](README.zh-CN.md)
+[Documentation](docs/README.md) · [Try the demo](#quick-start) · [Plan a route](#plan-a-route) · [Route checks](docs/guides/ROUTE_CONFIDENCE.md) · [Blender](#blender-and-mcp) · [Atlas](#world-labs-atlas)
 
 <img src="./docs/media/demo-loop.webp" alt="An office photo becomes a 3D scene. The camera walks forward and turns to reveal a generated corridor behind the starting point." width="820">
 
@@ -182,7 +184,7 @@ world is saved, its map and route can be checked locally without another API cal
 
 ## Architecture
 
-[Explore the pipeline and world files](docs/ARCHITECTURE.md) or
+[Explore the pipeline and world files](docs/development/WORLD_FORMAT.md) or
 [inspect the implementation](docs/development/IMPLEMENTATION.md).
 
 ## Configuration
