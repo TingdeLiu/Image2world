@@ -6,6 +6,7 @@
     "postcss": "^8.5.23"
   },
   "scripts": {
+    "doctor": "node scripts/doctor.mjs",
     "dev": "next dev",
     "demo": "next dev --hostname 127.0.0.1",
     "build": "next build",

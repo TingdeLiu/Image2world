@@ -1,0 +1,57 @@
+name: Office demo
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/pages/**'
+      - 'scripts/isaac-sim/navmap.py'
+      - 'public/worlds/demo-office/**'
+      - 'docs/media/robot-tour.mp4'
+      - 'docs/media/social-preview.png'
+      - 'package*.json'
+      - 'LICENSE'
+      - 'NOTICE'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: office-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts
+      - run: npm run check:privacy
+      - run: python -m pip install numpy pillow playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/pages/build.py
+      - run: python scripts/pages/verify.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: out/office
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: publish

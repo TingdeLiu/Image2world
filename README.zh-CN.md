@@ -6,15 +6,29 @@
 
 ### 把照片变成可以漫游和导航的 3D 场景
 
-<img src="./docs/media/demo-loop.webp" alt="从一张办公室照片生成场景，沿走廊漫游并转身查看身后的空间" width="820">
+**[▶ 在线走完 5.27 米导航路线](https://tingdeliu.github.io/Image2world/)** · [本地运行](#体验示例) · [真实扫描对照结果](docs/guides/ROUTE_CONFIDENCE.md#results)
+
+一张照片 → 斜俯视 3D 场景 → 机器人第三人称导航。无需安装或密钥。
+
+<a href="https://tingdeliu.github.io/Image2world/">
+<img src="./docs/media/robot-tour.webp" alt="办公室原图变为三维剖视图，镜头下降并跟拍轮式机器人沿青色路线穿过办公室" width="900">
+</a>
 
 </div>
+
+点 **Walk route**，镜头会从斜俯视转到机器人身后。拖动画面环视，切换 **First person** 进入第一人称，点 **View input photo** 对照原图。机器人按生成地图上的 A* 路径仿真回放，真实房间的通行性仍需独立验证。[查看 MP4](docs/media/robot-tour.mp4)
 
 [文档索引](docs/README.md) · [系统架构](docs/development/WORLD_FORMAT.md) · [贡献指南](.github/CONTRIBUTING.md)
 
 用一张照片就能开始，也可以上传多张照片并添加提示词。如果要复原真实房间的门口、拐角和遮挡区域，建议从不同位置拍摄重叠照片或一段连续视频。
 
 [体验示例](#体验示例) · [验证导航路线](#验证导航路线) · [创建场景](#创建场景) · [Blender 与 MCP](#blender-与-mcp) · [多图与提示词](#多图与提示词)
+
+| 输入 | 可以体验什么 | 如何验证 |
+| --- | --- | --- |
+| [单张办公室照片](https://tingdeliu.github.io/Image2world/) | 转身查看原图看不到的走廊 | 用占据地图复现 A* 路线 |
+| [多张照片和可选提示词](docs/guides/ATLAS.md) | 从门内外拍摄，留空提示词可仅用实拍视角 | [四个公开房间](docs/guides/ROUTE_CONFIDENCE.md#results)的 94 条候选路线中，16 条得到独立扫描全程支持 |
+| [走拍视频](docs/guides/VIDEO_RECONSTRUCTION.md) | 从房间走进走廊，再缓慢转身 | 导出前检查相机注册率和重建质量 |
 
 ## 体验示例
 
@@ -24,11 +38,15 @@
 git clone https://github.com/TingdeLiu/Image2world.git
 cd Image2world
 npm ci
+npm run doctor
 npm run demo
 ```
 
 打开 [Demo Office](http://127.0.0.1:3000/demo-office)，点击画面，用 **W A S D**
 移动，鼠标转向，**Space** 跳跃。**FPS** 模式有重力和碰撞，**Fly** 模式方便检查模型。
+
+生成自己的场景时，按[安装指南](docs/guides/SETUP.md)选择环境。用 `npm run doctor -- atlas`
+检查云端生成所需的本地依赖，或用 `npm run doctor -- video` 检查视频工具。
 
 这个示例由 World Labs Marble 根据[一张办公室照片](public/worlds/demo-office/source/0-source.png)生成。
 转身看到的走廊是模型推测的，不能据此推断原房间的真实布局。

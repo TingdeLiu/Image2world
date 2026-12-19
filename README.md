@@ -4,23 +4,37 @@
 
 **English** · [**简体中文**](README.zh-CN.md)
 
-### Turn photos into navigable 3D scenes
+### Turn a photo into a 3D scene you can walk through
 
-Start with **one photo**, **overlapping photos and an optional prompt**, or a
-**walkthrough video**. Walk through the result, inspect collisions and plan a route on an occupancy map.
+**[▶ Walk the 5.27 m route in your browser](https://tingdeliu.github.io/Image2world/)** · [Run locally](#quick-start) · [See the scan results](docs/guides/ROUTE_CONFIDENCE.md#results)
 
-[Documentation](docs/README.md) · [Try the demo](#quick-start) · [Plan a route](#plan-a-route) · [Route checks](docs/guides/ROUTE_CONFIDENCE.md) · [Blender](#blender-and-mcp) · [Atlas](#world-labs-atlas)
+One photo → 3D cutaway → robot simulation. No install or API key.
 
-<img src="./docs/media/demo-loop.webp" alt="An office photo becomes a 3D scene. The camera walks forward and turns to reveal a generated corridor behind the starting point." width="820">
+<a href="https://tingdeliu.github.io/Image2world/">
+<img src="./docs/media/robot-tour.webp" alt="The office photo becomes a 3D cutaway. A wheeled robot follows the cyan A* route past the table and into the corridor." width="900">
+</a>
 
 [![CI](https://github.com/TingdeLiu/Image2world/actions/workflows/ci.yml/badge.svg)](https://github.com/TingdeLiu/Image2world/actions/workflows/ci.yml)
 [![MIT source license](https://img.shields.io/badge/source-MIT-22C55E)](LICENSE)
 
 </div>
 
+In **Auto tour**, press **Walk route** to fly down from the overhead view and
+follow the robot. Switch to **First person** to see the room at eye level.
+The robot replays a planned path on a generated map. Physical clearance has
+not been verified. [Watch the MP4](docs/media/robot-tour.mp4)
+
 **Demo Office** was generated from [one photo](public/worlds/demo-office/source/0-source.png)
 with World Labs Marble. The corridor behind the camera was generated. Local
 SHARP reconstructs the visible surfaces, so its coverage is different.
+
+| Start with | What to try | What to check |
+| --- | --- | --- |
+| [One office photo](https://tingdeliu.github.io/Image2world/) | Walk the generated corridor and switch back to the original view. | [Reproduce the A* route](#plan-a-route) on the saved occupancy grid. |
+| [Overlapping photos + optional prompt](docs/guides/ATLAS.md) | Capture both sides of a doorway. Leave the prompt blank for observed views only. | In [four public rooms](docs/guides/ROUTE_CONFIDENCE.md#results), independent scans supported 16 of 94 candidate routes end to end. |
+| [Walkthrough video](docs/guides/VIDEO_RECONSTRUCTION.md) | Walk from a room into the hall and turn back slowly. | Check camera registration and [reconstruction quality](docs/guides/RECONSTRUCTION_QUALITY.md) before export. |
+
+[Documentation](docs/README.md) · [Blender and MCP](#blender-and-mcp) · [Atlas](#world-labs-atlas) · [Navigation validation](docs/guides/NAVIGATION_VALIDATION.md)
 
 ## Quick start
 
@@ -31,12 +45,16 @@ saved map. You can explore it without Python, model weights, a CUDA GPU or an AP
 git clone https://github.com/TingdeLiu/Image2world.git
 cd Image2world
 npm ci
+npm run doctor
 npm run demo
 ```
 
 Open [Demo Office](http://127.0.0.1:3000/demo-office) in a WebGL-capable
 browser. Click the scene, move with **W A S D**, and turn with the mouse.
 Use **FPS** to feel the collisions and **Fly** to inspect the geometry.
+
+For your own data, [choose a setup](docs/guides/SETUP.md) and check only the
+dependencies you need with `npm run doctor -- atlas` or `npm run doctor -- video`.
 
 Want to test a robot path? [Plan one on the sample map](#plan-a-route).
 For your own room, take overlapping photos with the floor in view on both

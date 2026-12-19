@@ -28,6 +28,7 @@ jobs:
       - run: npm run check:docs
 
       - run: npm ci
+      - run: npm run doctor
 
       - run: npm run lint
 

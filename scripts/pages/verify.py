@@ -1,0 +1,53 @@
+"""Smoke test a local build or the live Pages URL with Playwright."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import sys
+import threading
+from playwright.sync_api import sync_playwright
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+if len(sys.argv) > 1 and sys.argv[1] != '--gpu':
+    url = sys.argv[1]
+else:
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory='out'))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f'http://127.0.0.1:{server.server_port}/office/'
+
+with sync_playwright() as pw:
+    hardware = '--gpu' in sys.argv
+    browser = (pw.chromium.launch(channel='chrome', args=['--enable-gpu']) if hardware
+               else pw.chromium.launch(args=['--enable-unsafe-swiftshader']))
+    page = browser.new_page(viewport={'width': 1100, 'height': 740},
+                            device_scale_factor=1 if hardware else .5)
+    page.set_default_timeout(60000)
+    page.on('pageerror', lambda e: print(str(e)[:250]))
+    page.on('console', lambda m: print(m.text[:190]) if m.type in ('warning', 'error') else None)
+    page.goto(url if hardware else url + '?light', wait_until='domcontentloaded')
+    page.wait_for_function("!document.querySelector('#play').disabled", timeout=60000)
+    page.wait_for_timeout(1800)
+    page.screenshot(path='out/start.jpg')
+    page.click('#play')
+    page.wait_for_function("Number(document.querySelector('input').value)>0")
+    page.click('#source')
+    assert page.is_visible('#original')
+    page.click('#source')
+    for mode in ('Overview', 'Follow', 'First person', 'Auto tour'):
+        page.select_option('select', label=mode)
+        assert page.locator('select').input_value() == mode
+    page.locator('input').press('End')
+    page.wait_for_selector('text=5.27 / 5.27 m')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(1000)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.screenshot(path='out/end.jpg')
+    page.click('#reset')
+    page.wait_for_selector('text=0.00 / 5.27 m')
+    page.route('**/spark.js', lambda route: route.abort())
+    page.reload(wait_until='domcontentloaded')
+    page.wait_for_selector('text=Video preview · 3D needs WebGL 2')
+    assert page.is_visible('video')
+    print('Route playback, comparison, mobile layout, reset and fallback passed.')
+    browser.close()
