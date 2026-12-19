@@ -23,10 +23,24 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width': 1100, 'height': 740},
                             device_scale_factor=1 if hardware else .5)
     page.set_default_timeout(60000)
-    page.on('pageerror', lambda e: print(str(e)[:250]))
+    errors, scenes = [], []
+    def observe(response):
+        if response.status >= 400:
+            errors.append((response.status, response.url))
+        if response.url.endswith('.spz'):
+            scenes.append(response.url)
+    page.on('response', observe)
+    page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: print(m.text[:190]) if m.type in ('warning', 'error') else None)
     page.goto(url if hardware else url + '?light', wait_until='domcontentloaded')
     page.wait_for_function("!document.querySelector('#play').disabled", timeout=60000)
+    expected = 'office-1920k.spz' if hardware else 'office.spz'
+    assert scenes == [url + expected], scenes
+    icon = page.locator('link[rel=icon]').evaluate('el => el.href')
+    assert icon == url + 'favicon.ico', icon
+    response = page.request.get(icon)
+    assert response.ok and response.body()[:4] == b'\x00\x00\x01\x00'
+    print('Loaded', expected, 'and favicon', response.status)
     page.wait_for_timeout(1800)
     page.screenshot(path='out/start.jpg')
     page.click('#play')
@@ -45,6 +59,12 @@ with sync_playwright() as pw:
     page.screenshot(path='out/end.jpg')
     page.click('#reset')
     page.wait_for_selector('text=0.00 / 5.27 m')
+    if hardware:
+        page.click('#quality')
+        page.wait_for_function("!document.querySelector('#play').disabled")
+        assert scenes == [url + expected, url + 'office.spz'], scenes
+        assert page.locator('#quality').evaluate('el => el.href') == url
+    assert not errors, errors
     page.route('**/spark.js', lambda route: route.abort())
     page.reload(wait_until='domcontentloaded')
     page.wait_for_selector('text=Video preview · 3D needs WebGL 2')

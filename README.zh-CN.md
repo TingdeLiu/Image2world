@@ -10,6 +10,8 @@
 
 一张照片 → 斜俯视 3D 场景 → 机器人第三人称导航。无需安装或密钥。
 
+默认加载完整版（192 万点，29.2 MB） · [轻量版（10 万点，1.3 MB）](https://tingdeliu.github.io/Image2world/?light)
+
 <a href="https://tingdeliu.github.io/Image2world/">
 <img src="./docs/media/robot-tour.webp" alt="办公室原图变为三维剖视图，镜头下降并跟拍轮式机器人沿青色路线穿过办公室" width="900">
 </a>

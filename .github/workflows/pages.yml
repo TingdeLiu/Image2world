@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/pages/**'
+      - 'src/app/favicon.ico'
       - 'scripts/isaac-sim/navmap.py'
       - 'public/worlds/demo-office/**'
       - 'docs/media/robot-tour.mp4'

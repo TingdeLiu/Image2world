@@ -3,8 +3,8 @@
 The current homepage uses `robot-tour.webp` and `robot-tour.mp4`. These show the
 input, the generated view, a roof cutaway and a simulated robot following the
 saved map. Use the [Pages build](../guides/SETUP.md#reproduce-the-static-demo)
-for a 500k replay. The recorded tour used the full 1.92M version of the same
-public office. The instructions below cover the earlier
+for a replay with the same 1.92M splats as the recording.
+The instructions below cover the earlier
 first-person loop, which remains available for comparison.
 
 Two different deliverables, and conflating them is the usual mistake:

@@ -1,8 +1,10 @@
 """Build the read-only Pages demo from an explicit list of public assets."""
+import gzip
 import json
 import math
 from pathlib import Path
 import shutil
+import struct
 import sys
 
 import numpy as np
@@ -13,6 +15,12 @@ sys.path.insert(0, str(ROOT / 'scripts/isaac-sim'))
 import navmap  # noqa: E402
 
 office = ROOT / 'public/worlds/demo-office'
+full = HERE / 'assets/office-1920k.spz'
+light = office / 'output/world/0-world-100k.spz'
+for asset, count in [(full, 1_920_000), (light, 98_304)]:
+    with gzip.open(asset) as stream:
+        if struct.unpack('<4sII', stream.read(12)) != (b'NGSP', 2, count):
+            raise SystemExit(f'Unexpected SPZ version or count in {asset.name}')
 modules = ROOT / 'node_modules'
 out = ROOT / 'out/office'
 if out.is_symlink():
@@ -43,8 +51,8 @@ out.mkdir(parents=True, exist_ok=True)
 for name, source in {
     'index.html': HERE / 'index.html', 'tour.js': HERE / 'tour.js',
     'robot.js': HERE / 'robot.js',
-    'office.spz': office / 'output/world/0-world-100k.spz',
-    'detail.spz': office / 'output/world/0-world-500k.spz',
+    'office.spz': light, 'office-1920k.spz': full,
+    'favicon.ico': ROOT / 'src/app/favicon.ico',
     'photo.png': office / 'source/0-source.png',
     'map.png': office / 'export/demo-office-navmap.png',
     'tour.mp4': ROOT / 'docs/media/robot-tour.mp4',

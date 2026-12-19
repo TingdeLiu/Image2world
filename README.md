@@ -10,6 +10,8 @@
 
 One photo → 3D cutaway → robot simulation. No install or API key.
 
+Full scene by default (1.92M splats, 29.2 MB) · [Light version (100k, 1.3 MB)](https://tingdeliu.github.io/Image2world/?light)
+
 <a href="https://tingdeliu.github.io/Image2world/">
 <img src="./docs/media/robot-tour.webp" alt="The office photo becomes a 3D cutaway. A wheeled robot follows the cyan A* route past the table and into the corridor." width="900">
 </a>

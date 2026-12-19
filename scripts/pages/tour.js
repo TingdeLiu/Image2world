@@ -15,6 +15,12 @@ function compare(show) {
   source.querySelector('b').textContent = show ? 'Back to tour' : 'View input photo'
   label.textContent = show ? 'Original photo' : ready ? '3D simulation' : 'Video preview'
 }
+const detail = !new URLSearchParams(location.search).has('light')
+if (!detail) {
+  get('#quality').href = './'
+  get('#quality').textContent = 'Full · 29 MB'
+}
+label.textContent = detail ? 'Loading 1.92M splats' : 'Loading 100k splats'
 source.onclick = () => compare(original.hidden)
 async function start() {
   const {points, scale, height} = await (await fetch('route.json')).json()
@@ -46,12 +52,7 @@ async function start() {
   renderer.setClearColor(0x0d1822)
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(76, 1, .05, 80)
   scene.add(new SparkRenderer({renderer}))
-  const detail = !new URLSearchParams(location.search).has('light')
-  if (detail) {
-    get('#quality').href = '?light'
-    get('#quality').textContent = 'Light · 1.3 MB'
-  }
-  const office = new SplatMesh({url:detail ? './detail.spz' : './office.spz'})
+  const office = new SplatMesh({url:detail ? './office-1920k.spz' : './office.spz'})
   office.rotation.x = Math.PI
   office.scale.setScalar(scale)
   office.position.y = height

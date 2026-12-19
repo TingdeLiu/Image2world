@@ -44,8 +44,8 @@ It never sends photos, tests account credit or measures GPU capacity.
 - If a Python import fails, install the requirements using the same interpreter
   you assigned to `IMAGEWORLD_NAV_PYTHON`. Set the variable again in new shells.
 - If the live tour stutters, open the [light version](https://tingdeliu.github.io/Image2world/?light).
-  It uses 100k splats. The default scene uses 500k. The recorded tour uses
-  the 1.92 million splat original of the same office.
+  It uses 100k splats (1.3 MB). The default scene and recorded tour use
+  the same 1.92 million splat office (29.2 MB). Switch with the header link.
 
 ## Reproduce the static demo
 
