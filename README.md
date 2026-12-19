@@ -13,7 +13,7 @@ One photo → 3D cutaway → robot simulation. No install or API key.
 Full scene by default (1.92M splats, 29.2 MB) · [Light version (100k, 1.3 MB)](https://tingdeliu.github.io/Image2world/?light)
 
 <a href="https://tingdeliu.github.io/Image2world/">
-<img src="./docs/media/robot-tour.webp" alt="The office photo becomes a 3D cutaway. A wheeled robot follows the cyan A* route past the table and into the corridor." width="900">
+<img src="./docs/media/robot-tour.webp" alt="The office photo becomes a 3D cutaway. A simulated Spot quadruped follows the cyan A* route past the table." width="900">
 </a>
 
 [![CI](https://github.com/TingdeLiu/Image2world/actions/workflows/ci.yml/badge.svg)](https://github.com/TingdeLiu/Image2world/actions/workflows/ci.yml)
@@ -21,10 +21,11 @@ Full scene by default (1.92M splats, 29.2 MB) · [Light version (100k, 1.3 MB)](
 
 </div>
 
-In **Auto tour**, press **Walk route** to fly down from the overhead view and
-follow the robot. Switch to **First person** to see the room at eye level.
-The robot replays a planned path on a generated map. Physical clearance has
-not been verified. [Watch the MP4](docs/media/robot-tour.mp4)
+The tour starts with the photo, pulls back to reveal the room and follows a
+simplified model of Boston Dynamics’ Spot. Drag to take control, scrub the
+timeline or select **First person**. With reduced motion enabled, press **Play**
+to start. The route uses a 25 cm planner radius. Spot’s physical clearance
+has not been verified. [Watch the MP4](docs/media/robot-tour.mp4)
 
 **Demo Office** was generated from [one photo](public/worlds/demo-office/source/0-source.png)
 with World Labs Marble. The corridor behind the camera was generated. Local

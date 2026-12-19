@@ -13,12 +13,12 @@
 默认加载完整版（192 万点，29.2 MB） · [轻量版（10 万点，1.3 MB）](https://tingdeliu.github.io/Image2world/?light)
 
 <a href="https://tingdeliu.github.io/Image2world/">
-<img src="./docs/media/robot-tour.webp" alt="办公室原图变为三维剖视图，镜头下降并跟拍轮式机器人沿青色路线穿过办公室" width="900">
+<img src="./docs/media/robot-tour.webp" alt="办公室原图变为三维剖视图，镜头下降并跟拍 Spot 四足机器狗沿青色路线穿过办公室" width="900">
 </a>
 
 </div>
 
-点 **Walk route**，镜头会从斜俯视转到机器人身后。拖动画面环视，切换 **First person** 进入第一人称，点 **View input photo** 对照原图。机器人按生成地图上的 A* 路径仿真回放，真实房间的通行性仍需独立验证。[查看 MP4](docs/media/robot-tour.mp4)
+打开演示后，镜头从原图拉到斜俯视，再跟拍波士顿动力 Spot 的简化模型。拖动画面即可接管镜头，也可以拖动进度条或切换 **First person** 进入第一人称。系统启用“减少动态效果”时，点 **Play** 开始。路线按 25 厘米半径规划，未验证 Spot 真机能否通行。[查看 MP4](docs/media/robot-tour.mp4)
 
 [文档索引](docs/README.md) · [系统架构](docs/development/WORLD_FORMAT.md) · [贡献指南](.github/CONTRIBUTING.md)
 

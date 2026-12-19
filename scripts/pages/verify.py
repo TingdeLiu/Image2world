@@ -32,8 +32,9 @@ with sync_playwright() as pw:
     page.on('response', observe)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: print(m.text[:190]) if m.type in ('warning', 'error') else None)
+    page.emulate_media(reduced_motion='no-preference')
     page.goto(url if hardware else url + '?light', wait_until='domcontentloaded')
-    page.wait_for_function("!document.querySelector('#play').disabled", timeout=60000)
+    page.wait_for_function("!document.querySelector('input').disabled", timeout=60000)
     expected = 'office-1920k.spz' if hardware else 'office.spz'
     assert scenes == [url + expected], scenes
     icon = page.locator('link[rel=icon]').evaluate('el => el.href')
@@ -41,10 +42,22 @@ with sync_playwright() as pw:
     response = page.request.get(icon)
     assert response.ok and response.body()[:4] == b'\x00\x00\x01\x00'
     print('Loaded', expected, 'and favicon', response.status)
-    page.wait_for_timeout(1800)
+    assert page.locator('#play').inner_text() == 'Pause'
+    page.wait_for_selector('text=3D overview')
     page.screenshot(path='out/start.jpg')
-    page.click('#play')
     page.wait_for_function("Number(document.querySelector('input').value)>0")
+    canvas = page.locator('#stage canvas')
+    rect = canvas.bounding_box()
+    page.mouse.move(rect['x']+100,rect['y']+100)
+    page.mouse.down()
+    page.mouse.move(rect['x']+150,rect['y']+125)
+    page.mouse.up()
+    assert page.locator('#play').inner_text() == 'Play'
+    stopped = page.locator('input').input_value()
+    page.wait_for_timeout(350)
+    assert page.locator('input').input_value() == stopped
+    page.click('#play')
+    page.wait_for_function("v=>Number(document.querySelector('input').value)>Number(v)",arg=stopped)
     page.click('#source')
     assert page.is_visible('#original')
     page.click('#source')
@@ -60,8 +73,11 @@ with sync_playwright() as pw:
     page.click('#reset')
     page.wait_for_selector('text=0.00 / 5.27 m')
     if hardware:
+        page.emulate_media(reduced_motion='reduce')
         page.click('#quality')
-        page.wait_for_function("!document.querySelector('#play').disabled")
+        page.wait_for_function("!document.querySelector('input').disabled")
+        assert page.locator('#play').inner_text() == 'Play'
+        assert page.locator('input').input_value() == '0'
         assert scenes == [url + expected, url + 'office.spz'], scenes
         assert page.locator('#quality').evaluate('el => el.href') == url
     assert not errors, errors

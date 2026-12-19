@@ -2,11 +2,33 @@ import * as T from 'three'
 
 // A cutaway of the same captured splats keeps the roof out of the chase camera.
 export async function makeTour(scene, office, SplatMesh, points, height, scale) {
+  // Fit the near-floor layer of this office in 10 cm bins. Reject furniture.
+  const bins = new Map()
+  const key = (x,z) => x*1000+z
+  function floor(x,z) {
+    const ix = Math.round(x*10), iz = Math.round(z*10)
+    let sum = 0, weight = 0
+    for (let i=ix-2;i<=ix+2;i++) for (let j=iz-2;j<=iz+2;j++) {
+      const cell = bins.get(key(i,j))
+      if (!cell) continue
+      const w = Math.max(0,5-(x*10-i)**2-(z*10-j)**2)
+      sum += w*cell.sum/cell.count
+      weight += w
+    }
+    return weight ? sum/weight : 0
+  }
   const cut = new SplatMesh({constructSplats: splats => {
     office.forEachSplat((_, center, size, rotation, alpha, color) => {
       const y = height - center.y * scale
       if (y < -.14 || y > 1.24 || Math.abs(center.x) > 3.9 ||
           center.z < -1.6 || center.z > 5 || size.length() > .65) return
+      if (y>-.035 && y<.045 && alpha>.1) {
+        const id = key(Math.round(center.x*scale*10),Math.round(-center.z*scale*10))
+        if (!bins.has(id)) bins.set(id,{sum:0,count:0})
+        const cell = bins.get(id)
+        cell.sum += y
+        cell.count++
+      }
       splats.pushSplat(center, size, rotation, alpha, color)
     })
   }})
@@ -22,41 +44,113 @@ export async function makeTour(scene, office, SplatMesh, points, height, scale) 
   grid.position.y = -.12
   group.add(sun, grid)
   scene.add(group)
-  const shell = new T.MeshStandardMaterial({color:0xf5f8ff, roughness:.37})
-  const tire = new T.MeshStandardMaterial({color:0x142332})
-  const orange = new T.MeshStandardMaterial({color:0xff7c18})
+  // Stylized Spot, not a CAD model. Local +Z points towards the head.
+  const yellow = new T.MeshStandardMaterial({color:0xffba04,roughness:.48})
+  const black = new T.MeshStandardMaterial({color:0x151b21,roughness:.65})
+  const grey = new T.MeshStandardMaterial({color:0x48515a,metalness:.4})
   const led = new T.MeshBasicMaterial({color:0x27fff1})
-  function part(geometry, material, x, y, z) {
-    const mesh = new T.Mesh(geometry, material)
+  const body = new T.Group()
+  rover.add(body)
+  function part(parent, geometry, material, x=0, y=0, z=0) {
+    const mesh = new T.Mesh(geometry,material)
     mesh.position.set(x,y,z)
-    rover.add(mesh)
+    parent.add(mesh)
     return mesh
   }
-  function disk(r,h,y,mat) {
-    return part(new T.CylinderGeometry(r,r,h,40),mat,0,y,0)
+  function box(w,h,l,mat,x,y,z) {
+    return part(body,new T.BoxGeometry(w,h,l),mat,x,y,z)
   }
-  disk(.24,.006,.003,new T.MeshBasicMaterial({color:0x001222,transparent:true,opacity:.46}))
-  disk(.195,.14,.15,tire)
-  disk(.206,.055,.23,orange)
-  disk(.203,.09,.3,shell)
-  disk(.085,.12,.4,tire)
-  disk(.104,.045,.477,orange)
-  disk(.096,.015,.506,led)
-  part(new T.BoxGeometry(.23,.079,.048),tire,0,.3,.168)
-  const wheels = []
-  for (const sign of [-1,1]) {
-    part(new T.BoxGeometry(.055,.027,.02),led,sign*.066,.302,.195)
-    const wheel = part(new T.CylinderGeometry(.113,.113,.054,32),tire,sign*.209,.113,0)
-    wheel.rotation.z = Math.PI/2
-    const hub = part(new T.CylinderGeometry(.074,.074,.059,24),shell,sign*.209,.113,0)
-    hub.rotation.z = Math.PI/2
-    const spoke = new T.Mesh(new T.BoxGeometry(.115,.062,.025),orange)
-    hub.add(spoke)
-    wheels.push(hub)
-    part(new T.BoxGeometry(.062,.025,.02),orange,sign*.072,.173,-.179)
+  function shadow(parent,radius) {
+    const ring = new T.RingGeometry(0,radius,32,8)
+    const coords = ring.attributes.position
+    const colors = []
+    for (let i=0;i<coords.count;i++) {
+      const r = Math.hypot(coords.getX(i),coords.getY(i))/radius
+      colors.push(.02,.015,.01,(1-r*r)**2)
+    }
+    ring.setAttribute('color',new T.Float32BufferAttribute(colors,4))
+    const shade = part(parent,ring,new T.MeshBasicMaterial({
+      vertexColors:true,transparent:true,depthWrite:false,opacity:.58
+    }),0,.014)
+    shade.renderOrder = 20
+    shade.rotation.x = -Math.PI/2
+    return shade
   }
-  const route = points.map(([x,y])=>new T.Vector3(x,.065,-y))
-  const tube = new T.TubeGeometry(new T.CatmullRomCurve3(route),160,.035,8,false)
+  shadow(rover,.32).scale.y = 1.65
+  box(.235,.158,.68,black,0,0,0)
+  box(.25,.113,.56,yellow,0,.027,0)
+  box(.19,.012,.44,black,0,.087,0)
+  box(.198,.128,.112,yellow,0,.01,.317)
+  box(.205,.083,.045,black,0,.014,.366)
+  box(.187,.085,.045,yellow,0,.026,-.338)
+  box(.139,.052,.016,black,0,.023,-.366)
+  const legs = []
+  for (const side of [-1,1]) {
+    box(.019,.011,.39,grey,side*.075,.098,0)
+    box(.042,.012,.009,led,side*.04,.025,-.376)
+    part(body,new T.SphereGeometry(.021,12,8),grey,side*.053,.013,.386)
+    for (const end of [-1,1]) {
+      const z = end*.275
+      part(body,new T.CylinderGeometry(.085,.085,.116,24),yellow,side*.144,0,z).rotation.z=Math.PI/2
+      part(body,new T.CylinderGeometry(.061,.061,.013,24),black,side*.205,0,z).rotation.z=Math.PI/2
+      const upper = part(rover,new T.CylinderGeometry(.041,.027,1,12),black)
+      const lower = part(rover,new T.CylinderGeometry(.024,.014,1,12),grey)
+      const knee = part(rover,new T.SphereGeometry(.041,16,10),black)
+      const pad = part(rover,new T.SphereGeometry(.033,12,8),black)
+      legs.push({side,end,z,upper,lower,knee,pad,contact:shadow(rover,.105)})
+    }
+  }
+  const up = new T.Vector3(0,1,0)
+  function link(mesh,a,b) {
+    const axis = a.clone().sub(b)
+    mesh.scale.y = axis.length()
+    mesh.position.copy(a).lerp(b,.5)
+    mesh.quaternion.setFromUnitVectors(up,axis.normalize())
+  }
+  // Anchor each planted foot to a fixed world point until its next swing.
+  const total = points.at(-1)[4]
+  function at(distance) {
+    const d = T.MathUtils.clamp(distance,0,total)
+    const i = Math.max(1,points.findIndex(p=>p[4]>=d))
+    const a=points[i-1], b=points[i]
+    return new T.Vector3(a[0],0,-a[1]).lerp(new T.Vector3(b[0],0,-b[1]),(d-a[4])/(b[4]-a[4]))
+  }
+  function direction(d) {
+    const delta = at(d+.4).sub(at(d-.4))
+    return Math.atan2(delta.x,delta.z)
+  }
+  function stride(distance,progress,heading) {
+    const cycle = distance/.48
+    const weight = Math.min(1,progress*22,(1-progress)*22)
+    body.position.y = .46 + .008*Math.cos(cycle*4*Math.PI)*weight
+    for (const {side,end,z,upper,lower,knee,pad,contact} of legs) {
+      const phase = cycle + (side===end ? 0 : .5)
+      const t = phase%1
+      const swing = Math.max(0,2*t-1)
+      const anchor = distance + (.25-t)*.48
+      function plant(d) {
+        const fixed = new T.Vector3(side*.185,0,z).applyAxisAngle(up,direction(d)).add(at(d))
+        fixed.y = floor(fixed.x,fixed.z)
+        return fixed.sub(rover.position).applyAxisAngle(up,-heading)
+      }
+      const foot = pad.position.copy(plant(anchor)).lerp(plant(anchor+.48),smooth(swing,0,1))
+      const lift = .062*weight*Math.sin(Math.PI*swing)**2
+      contact.position.copy(foot)
+      contact.position.y += .012
+      contact.material.opacity = .85-8*lift
+      foot.y += .031+lift
+      const hip = new T.Vector3(side*.174,body.position.y,z)
+      // Solve two equal-length links in the sagittal plane.
+      const axis = hip.clone().sub(foot)
+      const bend = new T.Vector3(0,axis.z,-axis.y).normalize()
+      knee.position.copy(hip).lerp(foot,.5).addScaledVector(bend,
+        Math.sqrt(Math.max(0,.29**2-axis.lengthSq()/4)))
+      link(upper,hip,knee.position)
+      link(lower,knee.position,foot)
+    }
+  }
+  const route = points.map(([x,y])=>new T.Vector3(x,floor(x,-y)+.022,-y))
+  const tube = new T.TubeGeometry(new T.CatmullRomCurve3(route),160,.016,8,false)
   group.add(new T.Mesh(tube,led))
   const beacon = new T.Mesh(new T.TorusGeometry(.24,.033,10,40),led)
   beacon.rotation.x = Math.PI/2
@@ -65,26 +159,31 @@ export async function makeTour(scene, office, SplatMesh, points, height, scale) 
   const aim = new T.Vector3(), eye = new T.Vector3()
   const overview = new T.Vector3(-.6,.1,-1.7)
   const smooth = T.MathUtils.smoothstep
-  return (camera, point, index, mode, progress, yaw, pitch) => {
+  return (camera, point, mode, progress, yaw, pitch, reveal) => {
     office.visible = mode === 'First person'
     group.visible = !office.visible
     if (office.visible) return
     const [x,y,,,distance] = point
-    rover.position.set(x,.04,-y)
-    const dir = route[Math.min(index+5,route.length-1)].clone().sub(route[Math.max(0,index-5)])
-    const heading = Math.atan2(dir.x,dir.z)
+    rover.position.set(x,floor(x,-y),-y)
+    const heading = direction(distance)
     rover.rotation.y = heading
-    for (const wheel of wheels) wheel.rotation.y = -distance/.113
+    stride(distance,progress,heading)
     const follow = mode === 'Follow' ? 1 : mode === 'Overview' ? 0 :
-      smooth(progress,.1,.35)*(1-smooth(progress,.78,1))
-    const angle = heading + Math.PI + yaw
+      smooth(progress,0,.22)*(1-smooth(progress,.84,1))
+    const angle = heading + Math.PI + yaw + .53
     const radius = Math.max(4.35,4.7 / camera.aspect)
     const orbit = yaw - .38 + (mode === 'Auto tour' ? progress*1.2 : 0)
     eye.set(Math.sin(orbit)*radius, radius*1.12, Math.cos(orbit)*radius).add(overview)
-    const chase = new T.Vector3(x+Math.sin(angle)*1.48,1.19,-y+Math.cos(angle)*1.48)
+    const chase = new T.Vector3(x+Math.sin(angle)*1.72,1.04,-y+Math.cos(angle)*1.72)
     eye.lerp(chase,follow)
     aim.copy(overview).lerp(new T.Vector3(x,.33,-y),follow)
     eye.y += pitch * (1.2 - follow*.48)
+    if (reveal < 1) {
+      const lift = smooth(reveal,0,1)
+      eye.lerp(new T.Vector3(0,height,0),1-lift)
+      eye.y += Math.sin(Math.PI*lift)*.75
+      aim.lerp(new T.Vector3(0,height,-2.5),1-lift)
+    }
     camera.position.copy(eye)
     camera.lookAt(aim)
   }

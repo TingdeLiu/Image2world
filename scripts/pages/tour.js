@@ -3,13 +3,18 @@ const stage = get('#stage'), video = get('video'), label = get('#status')
 const play = get('#play'), range = get('input'), reset = get('#reset')
 const source = get('#source'), original = get('#original')
 const mode = get('select')
-let running = false, ready = false, yaw = 0, pitch = 0, progress = 0
+const intro = get('#intro')
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+let elapsed = reduced ? 5000 : 0
+let running = !reduced, ready = false, yaw = 0, pitch = 0, progress = 0
 function run(value) {
   running = value
-  play.textContent = value ? 'Pause' : progress >= 1 ? 'Replay' : 'Walk route'
+  play.textContent = value ? 'Pause' : progress >= 1 ? 'Replay' : 'Play'
 }
 function compare(show) {
   run(false)
+  elapsed = 5000
+  intro.hidden = true
   original.hidden = !show
   source.setAttribute('aria-pressed', String(show))
   source.querySelector('b').textContent = show ? 'Back to tour' : 'View input photo'
@@ -20,7 +25,12 @@ if (!detail) {
   get('#quality').href = './'
   get('#quality').textContent = 'Full · 29 MB'
 }
-label.textContent = detail ? 'Loading 1.92M splats' : 'Loading 100k splats'
+label.textContent = 'Photo · Loading 3D'
+run(running)
+play.onclick = () => run(!running)
+stage.onpointerdown = e => {
+  if (e.target !== mode && e.target !== video) run(false)
+}
 source.onclick = () => compare(original.hidden)
 async function start() {
   const {points, scale, height} = await (await fetch('route.json')).json()
@@ -58,12 +68,13 @@ async function start() {
   office.position.y = height
   scene.add(office)
   await office.initialized
-  const {makeTour} = await import('./robot.js')
+  const {makeTour} = await import('./robot.js?v=spot1')
   const pose = await makeTour(scene,office,SplatMesh,points,height,scale)
   mode.disabled = false
+  mode.onpointerdown = () => run(false)
   mode.onchange = () => {
     yaw = pitch = 0
-    if (!original.hidden) compare(false)
+    compare(false)
   }
   const canvas = renderer.domElement
   renderer.setPixelRatio(Math.min(devicePixelRatio, detail ? 1.75 : 1))
@@ -73,7 +84,10 @@ async function start() {
     renderer.setSize(stage.clientWidth, stage.clientHeight, false)
   }).observe(stage)
   stage.prepend(canvas)
-  canvas.onpointerdown = e => canvas.setPointerCapture(e.pointerId)
+  canvas.onpointerdown = e => {
+    if (elapsed < 5000) compare(false)
+    canvas.setPointerCapture(e.pointerId)
+  }
   canvas.onpointermove = e => {
     if (!canvas.hasPointerCapture(e.pointerId)) return
     yaw -= e.movementX * .005
@@ -81,10 +95,14 @@ async function start() {
   }
   play.onclick = () => {
     const resume = !running
-    compare(false)
-    if (progress === 1) progress = 0
+    if (!original.hidden) compare(false)
+    if (progress === 1) {
+      progress = yaw = pitch = 0
+      if (mode.value === 'Auto tour' && !reduced) elapsed = 0
+    }
     run(resume)
   }
+  range.onpointerdown = () => run(false)
   range.oninput = () => {
     progress = Number(range.value) / 1000
     compare(false)
@@ -95,10 +113,19 @@ async function start() {
   }
   let last = performance.now(), previous = -1, point, i
   function frame(now) {
-    if (running) {
-      progress = Math.min(1, progress + Math.min(now - last, 100) / 11000)
+    const delta = Math.min(now - last, 100)
+    if (running && elapsed < 5000) {
+      elapsed = Math.min(5000,elapsed+delta)
+    } else if (running) {
+      progress = Math.min(1, progress + delta / 11000)
       if (progress === 1) run(false)
     }
+    const reveal = Math.min(1,Math.max(0,(elapsed-1200)/3200))
+    intro.hidden = elapsed >= 1950
+    intro.style.opacity = 1 - THREE.MathUtils.smoothstep(elapsed,1100,1950)
+    const caption = !original.hidden ? 'Original photo' : elapsed < 1450 ? 'Original photo'
+      : elapsed < 5000 ? '3D overview' : '3D simulation'
+    if (label.textContent !== caption) label.textContent = caption
     last = now
     if (progress !== previous) {
       const distance = progress * length
@@ -113,7 +140,7 @@ async function start() {
       previous = progress
     }
     // Turn back towards the office before reaching the corridor wall.
-    pose(camera,point,i,mode.value,progress,yaw,pitch)
+    pose(camera,point,mode.value,progress,yaw,pitch,reveal)
     if (mode.value === 'First person') {
       camera.position.set(point[0], height, -point[1])
       const turn = THREE.MathUtils.smoothstep(progress, .64, .97)
@@ -127,11 +154,14 @@ async function start() {
   video.pause()
   video.hidden = true
   play.disabled = reset.disabled = range.disabled = false
-  compare(!original.hidden)
+  run(running)
 }
 start().catch(error => {
   console.warn(error)
   mode.hidden = true
+  intro.hidden = true
+  video.hidden = false
+  if (running) video.play().catch(() => {})
   label.textContent = 'Video preview · 3D needs WebGL 2'
   get('.tools').hidden = true
   get('.tools').style.display = 'none'
