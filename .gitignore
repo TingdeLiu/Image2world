@@ -32,6 +32,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+atlas.env
+scan-checksums.csv
 
 # vercel
 .vercel
@@ -63,10 +65,12 @@ __pycache__/
 # Local reconstruction datasets, checkpoints, exports, and service logs.
 # These can contain source videos and multi-gigabyte Gaussian artifacts.
 /.artifacts/
+/.private-worlds/
 /service-logs/
 
 # usd export (see scripts/usd-export/README.md)
 /scripts/usd-export/.venv
+/scripts/mcp/.venv/
 /scripts/usd-export/__pycache__
 /scripts/usd-export/.pytest-tmp
 /scripts/usd-export/.pytest_cache

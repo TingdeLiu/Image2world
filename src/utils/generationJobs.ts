@@ -3,19 +3,19 @@ import fs from 'fs'
 import path from 'path'
 
 /**
- * Durable state for a single-image generation.
+ * Durable state for a photo generation.
  *
  * The pipeline used to be owned by the HTTP request that started it: progress
  * streamed back over that connection, and `request.signal` aborting tore the
  * work down and deleted the staged world. Which meant a refresh, a closed
- * laptop, or a flaky tunnel discarded a Marble generation eight minutes in --
+ * laptop, or a flaky tunnel discarded an Atlas generation eight minutes in --
  * and charged for it.
  *
  * So the request no longer owns the work. It creates a job, starts the pipeline
  * detached from itself, and returns an id. Progress lands in a file the browser
  * polls, which is how the video path has always worked
  * (`backend/reconstruction_jobs.py`); this is the same shape on the Node side,
- * because the image pipeline lives here -- it holds the Marble key, which never
+ * because the image pipeline lives here -- it holds the Atlas key, which never
  * touches the backend or the disk.
  */
 
@@ -35,7 +35,7 @@ export interface GenerationJob {
   id: string
   name: string
   /** Which backend is doing the work. The key itself is never recorded. */
-  backend: 'marble' | 'sharp'
+  backend: 'atlas' | 'sharp'
   status: GenerationStatus
   stage: GenerationStage
   progress: number

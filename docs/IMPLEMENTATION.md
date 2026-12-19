@@ -7,7 +7,9 @@
 
 ## 1. 一句话概括
 
-**输入一张照片，输出一个能用 WASD 走进去、有碰撞、有物理的三维空间。**
+**从一张或多张照片构建能用 WASD 漫游的三维空间。Atlas 支持提示词，并在发布前验证一条导航路线。**
+
+视频输入使用单独的[视频重建流程](./VIDEO_RECONSTRUCTION.md)。
 
 注意重点是**空间本身**，不是空间里可以踢来踢去的家具——这个定位是经过一轮弯路才确立的，见 §7.1。
 
@@ -15,35 +17,37 @@
 
 ## 2. 系统构成
 
-两个进程，各司其职：
+本地推理和云端重建共用前端与场景目录。
 
 | 进程 | 技术栈 | 职责 | 端口 |
 | :--- | :--- | :--- | :--- |
 | **前端 / 编排层** | Next.js 15 + React 19 + React Three Fiber | 上传界面、生成流程编排、3D 渲染与漫游 | 3000 |
 | **推理后端** | Python + FastAPI + PyTorch | 本地 GPU 模型推理 | 8000 |
+| **Atlas 几何处理** | Python + Pillow + trimesh | 校验照片、提取可行走区域和规划路线 | 由 Next.js 调用，无需监听端口 |
 
-前端**同时充当编排者**：`/api/generate` 是一个流式路由，它调用推理后端（或云端 API）、把产物按约定落盘、最后写出场景描述文件。浏览器只负责渲染磁盘上已经准备好的世界。
-
-若使用云端管线（§3.2），推理后端**完全不需要启动**——这也意味着项目可以部署在没有显卡的机器上。
+`POST /api/generate` 接收 multipart 表单，在任务创建后返回 HTTP 202 和任务 ID。
+前端轮询 `GET /api/generate/jobs/<id>`，取消时调用同一路径的 DELETE。
+状态通过文件在不同路由间共享。启动任务的 Next.js 进程需要持续运行到任务结束。
 
 ---
 
-## 3. 两条生成管线
+## 3. 两条照片生成管线
 
-生成时按**是否提供 Marble API Key** 自动二选一。这不是简单的 A/B，两者解决的是不同层次的问题。
+表单按顺序重复提交 `file` 字段。本地 SHARP 为默认值，云端任务必须显式指定
+`provider=atlas` 并提供 `atlasApiKey`。旧的 `marbleApiKey` 请求会被拒绝。
+已有 Marble 世界可以直接打开，保留原始坐标配置。
 
 ```mermaid
 graph TD
-    A[用户上传照片] --> B{提供了 Marble Key?}
-    B -->|否| C[本地管线: Apple SHARP]
-    B -->|是| D[云端管线: World Labs Marble]
-    C --> E[单视角重建<br/>只还原相机看得见的表面]
-    D --> F[生成式世界模型<br/>想象相机看不见的部分]
-    E --> G[world 目录: PLY + 碰撞体]
-    F --> G2[world 目录: SPZ + 碰撞体 + 全景图]
-    G --> H[scene.json]
-    G2 --> H
-    H --> I[3D 漫游页面]
+    A["单图"] --> B["本地 SHARP"]
+    C["1–8 张照片和可选提示词"] --> D["Atlas 相机和深度估计"]
+    D --> E{"单图或有提示词"}
+    E -->|是| F["生成 7 个补充视角"]
+    E -->|否| G["重建 SPZ 和 GLB"]
+    F --> G
+    G --> H["本地标定和 A* 路线检查"]
+    H -->|通过| I["发布到场景目录"]
+    B --> I
 ```
 
 ### 3.1 本地管线（Apple SHARP）
@@ -65,30 +69,41 @@ graph TD
 
 碰撞网格由后端 `/api/splat-to-collider` 从点云导出：按 0.05 m 体素统计占据、Marching Cubes 抽取表面、简化到约 6 万面，同时检测地面高度。SHARP 只产出高斯，没有这一步的话角色只能站在一块无限大的平面上。
 
-### 3.2 云端管线（World Labs Marble）
+### 3.2 云端管线（World Labs Atlas）
 
-```
-源图 → 上传媒体资产 → 提交生成任务 → 轮询 → 下载资产 → 写 scene.json
-```
+[生成协调器](../src/app/api/generate/route.ts)负责保存原始照片、启动 CPU 检查、调用
+[Atlas 客户端](../src/app/api/generate/atlas.ts)并发布世界。这里使用
+[World Labs 的任务接口](https://docs.atlas.worldlabs.ai/task-overview)，各任务用资产 ID 串联。
 
-- **耗时**：约 445–477 秒（8 分钟）
-- **产物**：`.spz` 四档 LOD（full_res 约 27 MB / 约 200 万高斯）、碰撞网格（22 万面，**官方直接提供**）、全景图
-- **成本**：约 1500 credits ≈ $1.20/次，**另加媒体上传的 80 credits**
-- **关键优势**：它是**生成式世界模型**，会补全相机没拍到的区域。实测同样的 24 方向扫描：**0 个方向敞开**，房间四周完全封闭。
+1. 先用 Pillow 解码全部照片，确认实际格式，以首图宽高比选择统一的相机分辨率。
+2. 按顺序上传素材，调用 `images2PosedRGBD` 获得相机、深度和可选的遮罩。
+3. 单图或填写了描述时，用首图与场景中心的相对位置构造七个新相机。
+   `atlasGenerate` 接收全部实拍视角、目标相机和可选提示词，返回新视角及深度。
+   多图无描述时跳过这一步。`0-world-cameras.json` 用 `captured` 和 `generated` 标记来源。
+4. 将所有视角交给 `posedImages2Splats`，保存所选质量的 SPZ。将同一资产交给
+   `splats2Mesh`，请求无纹理 GLB 以生成碰撞网格。
+5. [导航程序](../backend/tools/atlas_navigation.py)依据用户提供的镜头离地高度校准尺度。
+   至少两个不同实拍机位且占总数三分之二以上给出一致估计时，使用中位数。否则先检查首图下方的
+   局部地面，再考虑房间主要地面。[碰撞处理](../backend/tools/atlas_obstacles.py)合并重合顶点，
+   移除重合面和退化面，并将离地 0.12 至 1.6 米内的三角面裁剪后投影到地图。
+   10 厘米和 5 厘米栅格分别检测地面支撑与净空，对障碍和未知区域预留 25 厘米半径。
+   每张候选地图独立选择起点并用 A* 规划到远端，再按起点连通面积、机位覆盖与起点偏移选图。
+   超过 400 万格的候选会被跳过。选定的分辨率会写入地图 YAML 和可行走区域的 JSON。
+6. 至少有 1 平方米可通行的连通区域，且起终点间距至少 1 米，才能通过发布检查。
+   `scene.json` 记录起点和朝向。小地图使用浏览器的 `(x, z)`，导出地图使用 `(x, -z)`。
+   `export/<slug>-navmap.json` 记录尺度、路线和 `simulatorVerified: false`。
 
-Marble 的响应结构与本项目的 `WorldManifest` **完全一致**——这不是巧合，本项目的 viewer 移植自 `image-blaster`，而后者调用的正是 Marble。因此资产按既有命名规则落盘后，**前端零改动**即可渲染。
+### 3.3 选择输入
 
-### 3.3 为什么保留两条
-
-| | 本地 SHARP | 云端 Marble |
+| | 本地 SHARP | 云端 Atlas |
 | :--- | :--- | :--- |
-| 速度 | **秒级** | 分钟级 |
-| 花费 | **免费** | 用户自付 |
-| 空间完整性 | 背后敞开 | **四周封闭** |
-| 偏离原视角后的画质 | 条纹涂抹 | **保持锐利** |
-| 需要本地 GPU | 是 | **否** |
+| 输入 | 单图 | 1–8 张照片，可选提示词 |
+| 推理 | 本地 Python 后端 | 用户提供付费项目密钥，本地 CPU 处理几何 |
+| 视野 | 原始相机看见的表面 | 查看多视角覆盖的空间，可补充未拍摄的视角 |
+| 验收 | 尽量生成碰撞体和地图 | 发布前必须通过网格路径检查 |
 
-无门槛先用本地管线试，满意再自带 Key 升级。产品因此**不承担 API 成本**（BYOK，见 §7.4）。
+导航检查针对重建出的几何。要复原真实的门口和过道，优先使用重叠实拍照片。
+模型生成的通道仍需核实。实机或仿真验证见[导航验证说明](./NAVIGATION_VALIDATION.md)。
 
 ---
 
@@ -101,14 +116,17 @@ Marble 的响应结构与本项目的 `WorldManifest` **完全一致**——这�
 ├── project.json              # 元信息：slug、显示名、创建时间、生成方式
 ├── scene.json                # 场景描述：物体摆放、光照、坐标参数  ← 最重要
 ├── source/
-│   └── 0-source.png          # 源图留档
+│   └── 0-source.png          # 多图依次编号，格式由文件内容确定
+├── export/                   # Atlas 导出 <slug>-navmap.yaml、PNG 和 JSON 报告
 └── output/
     ├── world/
     │   ├── 0-world.json      # 世界清单（WorldManifest）
-    │   ├── 0-world-full_res.spz   # 高斯溅射，四档 LOD
+    │   ├── 0-world-full_res.spz   # Atlas 生成选定的单档，其他流程可有多个档位
     │   ├── 0-world-500k.spz
     │   ├── 0-world-150k.spz
     │   ├── 0-world-100k.spz
+    │   ├── 0-world-cameras.json   # Atlas 相机位姿及来源
+    │   ├── 0-world-walkable.*     # 小地图及可选路线
     │   ├── 0-world.glb       # 碰撞网格
     │   └── 0-world-pano.png  # 全景图（可选，用作环境贴图）
     └── sfx/
@@ -127,18 +145,17 @@ Marble 的响应结构与本项目的 `WorldManifest` **完全一致**——这�
 
 | 标识符 | 改名的后果 |
 | :--- | :--- |
-| `imageworld:marble-api-key`（localStorage） | 用户已保存的 API Key 消失 |
 | `imageworld-debug` / `imageworld-audio`（localStorage） | 所有本地设置被重置 |
 | `IMAGEWORLD_BACKEND_URL` / `_SEGMENTER` / `_LOCAL_TOOLS` / `NEXT_PUBLIC_IMAGEWORLD_LOCAL_TOOLS` | 已有环境配置失效 |
 | `imageworld:objectId` / `imageworld:physics`（USD 属性） | 已导出的 `.usda` 文件对不上 |
 
 **用户可见的一切显示名称都是 Image2World**；上述是内部键与数据格式，不对外呈现。
 
-### 生成的原子性
+### 暂存与发布
 
-生成过程写入隐藏的 `public/worlds/.staging/<slug>/`，**全部完成后才原子移动**到正式目录。失败的任务会清理暂存目录，因此侧边栏永远不会出现半成品世界。
-
-> Windows 上目录改名可能因杀毒软件或索引服务持有句柄而失败，`publishWorldDir()` 会重试数次，最后回退到「复制 + 删除」。
+生成任务写入 `.artifacts/photo-staging/<slug>/`。生成完成后，`moveDirectory()` 优先改名发布，
+遇到 Windows 文件占用时重试，再回退到复制。若 Atlas 已下载 SPZ 但后续检查失败，会保留未发布的目录供检查。
+取消任务会清理临时文件。
 
 ---
 
@@ -148,31 +165,32 @@ Marble 的响应结构与本项目的 `WorldManifest` **完全一致**——这�
 
 ### 三个参数
 
-它们同时存在于 `0-world.json` 的 `semantics_metadata` 和 `scene.json` 中，**`scene.json` 优先级更高**（viewer 与 USD 导出都以它为准）。
+优先读取 `scene.json` 里的比例和地面偏移，其余参数从 `0-world.json` 的 `assets.splats.semantics_metadata` 获取。
 
 | 参数 | 含义 | 典型值 |
 | :--- | :--- | :--- |
-| `metric_scale_factor` | 归一化坐标 → 米制的缩放系数 | SHARP: `1.0`；**Marble: 1.13 ~ 2.10** |
-| `flip_y` | 是否需要翻转 Y/Z 轴 | 两者皆为 `true` |
+| `metric_scale_factor` | 归一化坐标 → 米制的缩放系数 | SHARP 为 `1.0`，Atlas 由相机高度与地面估算 |
+| `flip_y` | 是否需要翻转 Y/Z 轴 | Atlas 为 `false`，SHARP 和旧 Marble 通常为 `true` |
 | `ground_plane_offset` | 把地板抬到 `y = 0` 所需的偏移 | 因世界而异 |
 
-> ⚠️ **Marble 的 `metric_scale_factor` 不是 1**。它输出归一化坐标，忘记乘这个系数会得到一个尺寸完全错误的房间。
+Atlas 使用 Y 轴向上的坐标。相机和地面中心的高度差乘以比例后应当等于输入的相机离地高度。
+网格和高斯保留原始坐标，运行时应用一次缩放和地面偏移。
 
 ### 变换链
 
-从模型空间到 viewer 空间，等价于：
+对于没有显式 `rotation_x` 的照片场景，令 `sign = flip_y ? -1 : 1`。
 
 ```
 x_viewer =  msf · x_model
-y_viewer = -msf · y_model + ground_plane_offset
-z_viewer = -msf · z_model
+y_viewer = sign · msf · y_model + ground_plane_offset
+z_viewer = sign · msf · z_model
 ```
 
 对应到 three.js 的实现（`WorldCollider.tsx`），是 scale → rotate → translate 的标准顺序：
 
 ```tsx
 scale    = [msf, msf, msf]
-rotation = [flipY ? Math.PI : 0, 0, 0]   // 绕 X 轴 180°，同时翻转 Y 和 Z
+rotation = [rotationX ?? (flipY ? Math.PI : 0), 0, 0]   // 绕 X 轴 180°，同时翻转 Y 和 Z
 position = [0, groundPlaneOffset, 0]
 ```
 
@@ -236,7 +254,7 @@ Marble 的实测：地板位于 `y_model = +0.705`，代入 `1.4617 − 2.0975 �
 
 曾经尝试把出生点移进房间 1.5 m，理由是「站在几何外面是 bug」。抽象地看没错，实际观感更差。把两个世界的出生点调成一致后对比，画质差异**完全消失**——所谓「更好看的那个」只是把你留在了门外。
 
-因此本地管线**不写 `spawnPoint`**，从原始拍摄视角附近开始。Marble 世界不受此约束（它生成了被遮挡的几何，从哪看都清晰）。
+因此本地管线**不写 `spawnPoint`**，从原始拍摄视角附近开始。Atlas 使用经过路线检查的起点。
 
 ### 7.3 两个验证过行不通的方案
 
@@ -246,15 +264,12 @@ Marble 的实测：地板位于 `y_model = +0.705`，代入 `1.4617 − 2.0975 �
 
 **人工场景边界是打给下一步的补丁。** 曾实现不可见围栏防止走进虚空，几何验证也通过了，但随即回滚——世界模型生成 360° 场景后碰撞体自然闭合，围栏即成冗余脚手架。
 
-### 7.4 BYOK：用户自带 Key
+### 7.4 Atlas 密钥与计费
 
-Marble API **无免费额度**（网页版的 4 次免费与 API 是两套独立钱包）。与其由产品承担成本，不如让用户填自己的 Key：
-
-- 存于浏览器 `localStorage`，**服务端不落盘**
-- 随请求传递，**仅置于 `WLT-Api-Key` 请求头**，不进 URL
-- **不写入任何日志**
-
-顺带一个反直觉的经济账：**云 GPU 自部署未必更便宜**。租 A100/A800 约 $1–2/小时，而 Matrix-3D 生成一个世界约需一小时——并不比 Marble 的 $1.20 划算。自部署的成本优势只存在于**本地 GPU** 这一种情形。
+浏览器只为当前任务把密钥发给 Next.js，服务端通过官方 SDK 鉴权。
+签名下载请求不附带项目密钥，场景和任务文件不保存密钥或签名 URL。
+旧版保存在浏览器里的 `imageworld:marble-api-key` 不再读取。原始照片和提示词会保存在场景目录。
+[计费说明](https://docs.atlas.worldlabs.ai/billing)以 World Labs 当前公布的信息为准。
 
 ### 7.5 后端并发保护
 
@@ -280,8 +295,8 @@ async def run_heavy(fn, *args, **kwargs):
 | :--- | :--- |
 | **本地管线背后是虚空** | 单视角固有限制。走出重建区域不会掉落（有 200 m 地面），但四周没有几何 |
 | **本地管线偏离原视角会糊** | 同一根因。已验证无法靠过滤点云解决 |
-| **Marble 单次约 8 分钟** | 且按次计费 |
-| **前端测试覆盖有限** | 目前 24 个测试覆盖两个纯函数（`sanitizePlacementProject`、`createBinaryPlyLod`），渲染层无自动化测试 |
+| **云端调用可能产生费用** | 默认 Draft。取消请求或本地检查失败仍可能产生费用 |
+| **自动化验证范围** | SDK 测试使用模拟网络响应。实景重建质量还需用用户授权的付费任务评估 |
 | **`PlacementEditor.tsx` 约 1900 行** | 尚未拆分 |
 
 ---
@@ -294,10 +309,10 @@ conda activate image2world
 python backend/server.py
 
 # 终端 2 —— 前端
-npm run dev
+npm run dev -- --hostname 127.0.0.1
 ```
 
-访问 `http://localhost:3000`。若只用 Marble（填 Key），**可跳过终端 1**。
+访问 `http://127.0.0.1:3000`。只用 Atlas 时跳过终端 1，按[多图与提示词](../USAGE.md#多图与提示词)准备 CPU 环境。
 
 ### 质量门禁
 

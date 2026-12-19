@@ -94,6 +94,13 @@ parser.add_argument("--record", metavar="DIR",
                          "for compose_video.py. Renders at native resolution (DLAA)")
 parser.add_argument("--record-every", type=int, default=2,
                     help="keep every Nth rendered frame; 2 is 25 fps for a 50 Hz policy")
+parser.add_argument("--record-eye-height", type=float, metavar="M",
+                    help="hold the first-person camera this far above the floor, steady, "
+                         "instead of on the robot's nose. A splat is sharpest from the "
+                         "height it was captured at (a handheld scanner: about 1.3 m)")
+parser.add_argument("--record-pitch", type=float, metavar="DEG",
+                    help="first-person pitch, degrees; default -8 on the nose, 0 with "
+                         "--record-eye-height")
 parser.add_argument("--out", help="directory for the report and the overlay")
 parser.add_argument("--show-collider", action="store_true",
                     help="look at the collision mesh instead of the splat")
@@ -171,10 +178,8 @@ print(f"passable for r={args.robot_radius} m "
 
 # Where the robot is dropped has to fit the whole body, not the planning disc.
 # `--robot-radius` is about half Spot's *width*; its body is 1.1 m long, so a
-# start 0.35 m from the edge of the map can put the rear feet over nothing. That
-# is not hypothetical: `example-scan`'s origin sits on the edge of a hole the
-# scanner left where its operator stood, the nearest passable cell was 0.29 m
-# from it, and Spot fell in backwards 1.2 s after landing. Half-lengths are the
+# start 0.35 m from the edge of the map can put the rear feet over nothing.
+# Scanner positions can also leave holes near the origin. Half-lengths are the
 # manufacturers' published body dimensions. Unknown cells always count here --
 # whatever --allow-unknown says about routes, there is no floor to land on.
 BODY_HALF_LENGTH = {"spot": 0.55, "anymal": 0.47, "go2": 0.35, "h1": 0.25}
@@ -369,7 +374,13 @@ recorder = None
 if args.record:
     from recorder import Recorder
 
-    recorder = Recorder(stage, os.path.abspath(args.record), every=args.record_every)
+    camera = {}
+    if args.record_eye_height is not None:
+        camera["eye_z"] = floor_z + args.record_eye_height
+        camera["pitch_deg"] = 0.0
+    if args.record_pitch is not None:
+        camera["pitch_deg"] = args.record_pitch
+    recorder = Recorder(stage, os.path.abspath(args.record), every=args.record_every, **camera)
     # The plan view frames the route with a margin, at the aspect of the panel
     # compose_video.py puts it in, cut just under a 2.8 m ceiling.
     xs, ys = [w[0] for w in waypoints], [w[1] for w in waypoints]

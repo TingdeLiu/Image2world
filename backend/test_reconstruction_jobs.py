@@ -1,11 +1,28 @@
 import json
 import math
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from backend.reconstruction_jobs import QUALITY_PROFILES, ReconstructionJobManager, progress_from_output
-from backend.tools.splatfacto_prototype import capture_metrics, recommended_initial_view, validate_capture
+from backend.tools.splatfacto_prototype import capture_metrics, default_wsl_venv, recommended_initial_view, validate_capture
+
+
+def test_venv_follows_the_selected_wsl_distribution(monkeypatch):
+    def run(command, **kwargs):
+        assert command == ["wsl.exe", "-d", "TestLinux", "--", "printenv", "HOME"]
+        assert kwargs["check"] and kwargs["capture_output"]
+        return subprocess.CompletedProcess(command, 0, stdout="/home/example/\n")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert default_wsl_venv("TestLinux") == "/home/example/.venvs/image2world-splatfacto"
+
+
+def test_missing_wsl_home_requires_an_explicit_path(monkeypatch):
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 0, stdout=""))
+    with pytest.raises(ValueError, match="--wsl-venv"):
+        default_wsl_venv("TestLinux")
 
 
 def test_progress_parser_maps_sfm_and_training():

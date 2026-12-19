@@ -2,175 +2,137 @@
 
 # Image2World
 
-### One image in. A navigable 3D world out.
+### Build navigable 3D scenes from photos and video
 
-<img src="./docs/media/demo-loop.webp" alt="A source photo dissolves into the 3D scene rebuilt from it; walking forward and turning around reveals two doors and a corridor the photo never contained" width="820">
+Start with **one photo**, **overlapping photos and an optional prompt**, or a
+**walkthrough video**. Explore the scene in your browser and test navigation routes.
 
-Build a local, interactive 3D scene from a single image — a Gaussian-splat
-environment you can walk through, with physics, a scene editor, and generated
-ambience.
+[Try the demo](#quick-start) · [Plan a route](#plan-a-route) · [Route checks](./docs/ROUTE_CONFIDENCE.md) · [Blender](#blender-and-mcp) · [Atlas](#world-labs-atlas) · [中文使用指南](./USAGE.md)
 
-[中文使用指南](./USAGE.md) · [AI backend setup](./backend/README.md) · [USD export](./scripts/usd-export/README.md)
+<img src="./docs/media/demo-loop.webp" alt="An office photo becomes a 3D scene. The camera walks forward and turns to reveal a generated corridor behind the starting point." width="820">
 
-![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs)
-![React 19](https://img.shields.io/badge/React-19-149ECA?logo=react)
-![Python 3.10](https://img.shields.io/badge/Python-3.10-3776AB?logo=python&logoColor=white)
-![Local-first](https://img.shields.io/badge/inference-local--first-8B5CF6)
-![MIT source license](https://img.shields.io/badge/source-MIT-22C55E)
-
-**The world is closed on every side.** Turning around inside it shows a corridor
-and a glass partition that the source photo never captured — a generative world
-model fills in what the camera could not see, so you can walk anywhere instead
-of falling out the back.
+[![CI](https://github.com/TingdeLiu/Image2world/actions/workflows/ci.yml/badge.svg)](https://github.com/TingdeLiu/Image2world/actions/workflows/ci.yml)
+[![MIT source license](https://img.shields.io/badge/source-MIT-22C55E)](./LICENSE)
 
 </div>
 
-![Four cardinal views inside one generated world, all of them complete](./docs/media/marble-360.png)
-
-Image2World turns a single photo into a space you can walk through — a Gaussian
-splat you can see, a collision mesh you can bump into, and a scene descriptor you
-can edit. Generated assets are ordinary local files (PLY/SPZ, GLB, audio, JSON),
-not records locked behind a hosted API.
-
-The product is **the space itself**, not props inside it. An earlier version
-rebuilt each piece of furniture as a separate physics object; that was removed
-once it became clear the room mattered more than the chairs in it (see
-[the implementation notes](./docs/IMPLEMENTATION.md#71-放弃前景物体实例)).
-
-## Why Image2World
-
-- **A scene, not a depth effect.** The photo becomes a 3D Gaussian splat with
-  four LODs, and the splat cloud is turned into a collision mesh, so the world is
-  solid rather than merely visible.
-- **Two pipelines, one interface.** Run locally on your own GPU in seconds, or
-  hand it a World Labs Marble key and get a fully enclosed world you can turn
-  around inside. Same upload dialog, same output format.
-- **Bring your own key.** Cloud generation bills to your account, not to this
-  project. The key lives in your browser, is sent per request, and is never
-  written to disk or logged server-side.
-- **A world you can edit.** Placement, rotation, scale, rigid/static/ghost
-  bodies, lighting, ground, and shadow controls, saved to `scene.json`.
-- **Local ownership.** Assets live under `public/worlds/`; the source photo stays
-  docked in the viewer so the reconstruction can be compared against its input.
-- **Exportable.** OpenUSD bundles for simulation (Isaac Sim / Omniverse).
-
-## The scene editor
-
-![image2world scene editor with a selected object and transform controls](./docs/media/scene-editor.png)
-
-Every object is a real entity: select it to move, rotate, or scale it, switch
-it between rigid, static, and ghost bodies, or adjust the sun and shadows. Edits
-are saved to `scene.json` beside the assets.
-
-The repository ships one sample world, **`demo-office`**, so a fresh clone has
-somewhere to walk around before you set up a GPU or buy any credits. It is the
-Marble world shown above, trimmed to its 100k and 500k detail levels; worlds you
-generate yourself stay local and out of git.
-
-## How it works
-
-The upload dialog picks a backend from one thing: whether you supplied a Marble
-API key.
-
-```mermaid
-flowchart LR
-    A["Source photo"] --> B{"Marble API key?"}
-    B -->|"no"| C["Apple SHARP<br/>single-view reconstruction"]
-    B -->|"yes"| D["World Labs Marble<br/>generative world model"]
-    C --> E["PLY + 3 LODs"]
-    E --> F["Voxel collision mesh<br/>+ ground calibration"]
-    D --> G["SPZ x4 + collision mesh<br/>+ panorama"]
-    F --> H["scene.json"]
-    G --> H
-    H --> I["Next.js + Three.js<br/>walkable world"]
-```
-
-|  | Local (SHARP) | Cloud (Marble) |
-| --- | --- | --- |
-| Time | **16–43 s** | ~8 min |
-| Cost | free | ~$1.20, billed to your key |
-| Needs a GPU | yes | **no** |
-| Behind the camera | nothing — you walk out into empty space | **complete** |
-| Away from the capture pose | streaks and smearing | **stays sharp** |
-
-The difference is not quality tuning, it is what the two things *are*. SHARP
-reconstructs surfaces the camera saw. Marble is a generative world model: it
-invents the rest of the room. Scanning 24 compass directions at body height from
-the spawn point, a SHARP world leaves **8 of them with no geometry at all** —
-all behind the camera, because a photo cannot see the photographer's back. The
-same measurement on a Marble world returns **zero**.
-
-Start local, and add a key when you want a world that closes behind you.
+**Demo Office** was generated from [one photo](./public/worlds/demo-office/source/0-source.png)
+with World Labs Marble. The corridor behind the camera was generated. Local
+SHARP reconstructs the visible surfaces, so its coverage is different.
 
 ## Quick start
 
-Image2World has two local processes: the browser app and the AI inference
-backend. **If you only intend to generate through Marble, you can skip the
-backend entirely** — cloud generation needs no local GPU.
+Use Node.js 24 and npm. The sample includes the splats, collision mesh and a
+saved map. You can explore it without Python, model weights, a CUDA GPU or an API key.
 
-### Prerequisites
+```bash
+git clone https://github.com/TingdeLiu/Image2world.git
+cd Image2world
+npm ci
+npm run demo
+```
 
-- Node.js with npm
-- Python 3.10
-- An NVIDIA CUDA GPU is strongly recommended for the full generation pipeline
-- Model weights require several gigabytes of disk space and are downloaded on
-  first setup or first use
+Open [Demo Office](http://127.0.0.1:3000/demo-office) in a WebGL-capable
+browser. Click the scene, move with **W A S D**, and turn with the mouse.
+Use **FPS** to feel the collisions and **Fly** to inspect the geometry.
 
-The current backend configuration has been exercised on a 16 GB NVIDIA GPU.
-Other GPUs may work, but inference time and memory pressure vary by model.
+Want to test a robot path? [Plan one on the sample map](#plan-a-route).
+For your own room, take overlapping photos with the floor in view on both
+sides of each doorway. [See how the photo checks performed against four
+independent scans](./docs/ROUTE_CONFIDENCE.md#results).
 
-### 1. Install the AI backend (local pipeline only)
+> **Marble users** · World Labs [will shut down the Marble API on January 8, 2027](https://platform.worldlabs.ai/).
+> Save any cloud-only assets before then. New accounts and API credit purchases
+> are already closed. Downloaded worlds and this demo run locally. New cloud jobs
+> use [Atlas](#world-labs-atlas) with a separate project key.
 
-Complete the one-time model installation in
-[`backend/README.md`](./backend/README.md). Generation itself only needs
-**SHARP**; the other models are kept for the object endpoints, which are no
-longer part of the pipeline and load lazily, so an uncalled one costs no VRAM.
+## Plan a route
 
-> Do not skip the SHARP step — without it local generation fails outright.
+![Demo Office map with a 5.27 m A* path at left. The graph at right has 18 connected viewpoints and three outside the main group.](./docs/media/demo-navigation.svg)
 
-After setup, start the service:
+The Gaussian splat is what you see. The collision mesh defines obstacles.
+The [Isaac Sim pipeline](./docs/ISAAC_SIM.md) turns that mesh into an occupancy
+map. You can run A* on the bundled map with just Python, NumPy and Pillow.
+
+```bash
+python -m pip install numpy pillow
+python scripts/isaac-sim/check_navmap.py public/worlds/demo-office/export/demo-office-navmap.yaml --robot-radius 0.25
+```
+
+With a **25 cm robot radius**, the planner finds a **5.27 m** route when it
+keeps clearance around known obstacles. When it also keeps clearance around
+unknown cells, it cannot reach the farthest remaining goal. The script selects
+a goal separately for each check. In the graph above, three of the 21 viewpoints
+sit outside the largest connected group.
+
+**Can the scene support vision-and-language navigation (VLN) training?**
+Compare two saved maps with the same settings, without running a simulator.
+
+```bash
+python scripts/isaac-sim/benchmark_navigation.py --world demo-office --world reference-rooms
+```
+
+| Map | Viewpoints | Sampled routes | Project VLN checks |
+| --- | ---: | ---: | --- |
+| `demo-office` · single photo, Marble | 21 | 4 | 3/5 · disconnected viewpoints and too few routes |
+| `reference-rooms` · synthetic five-room control | 212 | 100 | 5/5 |
+
+In the [recorded simulation runs](./docs/ISAAC_SIM.md#every-world-in-the-tree-one-command),
+three of eight generated or reconstructed scenes supported map building, Nav2
+planning and a simulated robot drive. [None of the eight](./docs/NAVIGATION_VALIDATION.md)
+passed all five training checks. These tests describe simulated spaces.
+Generated geometry cannot establish where a real robot can safely travel.
+
+## Create a world
+
+From the [home page](http://127.0.0.1:3000), choose **Build a scene**,
+name the scene and select your media. Adding a second photo selects Atlas.
+Uploading to World Labs requires a key and an explicit paid submission.
+
+| Input today | Pipeline | What to expect |
+| --- | --- | --- |
+| One photo, **Local · SHARP** | Local Apple SHARP | Fast reconstruction near the original view. Hidden surfaces and the space behind the camera may be missing. |
+| One walkthrough video | Local COLMAP + Nerfstudio Splatfacto | Multiple views of the same space. Preview, refine from a checkpoint, or publish the preview. |
+| 1–8 photos, optional prompt | [Cloud · Atlas](#world-labs-atlas) | Paid reconstruction with a collision mesh, a checked route and an occupancy map. |
+
+- **Local photo** · Follow the [backend setup](./backend/README.md), including SHARP.
+  The former SAM and TripoSR object pipeline is optional. First use may
+  download several GB of weights. A CUDA GPU is recommended.
+- **Video** · See the [capture and training notes](./docs/VIDEO_RECONSTRUCTION.md).
+  The current training script
+  uses Windows and a separate WSL Nerfstudio environment. Check the
+  [WSL defaults](./backend/tools/splatfacto_prototype.py) before starting.
+  Enter your camera height for scale. Keep **Preview first** on to
+  [review the result before refining](./docs/STAGED_RECONSTRUCTION.md).
+- **Atlas** · Follow the [CPU setup and capture guide](#world-labs-atlas) below.
+
+For either local workflow, start the backend from the repository root in a
+second terminal.
 
 ```bash
 conda activate image2world
 python backend/server.py
 ```
 
-The API is available at `http://localhost:8000`, on loopback only. Interactive
-OpenAPI documentation is off by default — start with `IMAGEWORLD_DOCS=true` to
-serve it at `/docs`.
+The backend listens on `http://127.0.0.1:8000` by default. Keep both services on loopback.
+See [configuration](#configuration) for custom addresses.
 
-### 2. Start the web app
+<details>
+<summary>See four views of the generated office</summary>
 
-In a second terminal:
+![Four views of Demo Office, including areas generated beyond the photo](./docs/media/marble-360.png)
 
-```bash
-npm install
-npm run dev
-```
+</details>
 
-Open [http://localhost:3000](http://localhost:3000). A fresh clone opens
-`demo-office`, the bundled sample world — walk around it with `W` `A` `S` `D`
-before installing anything. Worlds you generate appear alongside it.
+## The scene editor
 
-Those stay out of git: they run to hundreds of megabytes each and reconstruct
-the room in whatever photo you upload.
+![Scene editor with a selected object and transform controls](./docs/media/scene-editor.png)
 
-### 3. Generate a world
-
-1. Select **Create New World**.
-2. Name the world and upload an indoor image.
-3. Optionally paste a **Marble API key** ([get one
-   here](https://platform.worldlabs.ai/api-keys)) to generate a fully enclosed
-   world in the cloud. Leave it empty to use your local GPU.
-4. Select **Generate World** and follow the streamed stage-by-stage progress.
-5. Explore the result, or use the pencil button to open the scene editor.
-
-The first local run is slower because model weights are loaded or downloaded
-lazily. The key is remembered in your browser for next time.
-
-> Marble's API has **no free tier** — the free generations on
-> marble.worldlabs.ai belong to the web app and are a separate wallet. A world
-> costs about 1500 credits (~$1.20), plus 80 for the image upload.
+Click the pencil button beside a world or visit the
+[Demo Office editor](http://127.0.0.1:3000/demo-office/edit). Place individual
+GLB assets, adjust lighting, and save placements and physics in `scene.json`.
+Furniture visible in a background splat belongs to that splat. The bundled
+office starts with no separate object instances.
 
 ## Controls
 
@@ -186,95 +148,198 @@ lazily. The key is remembered in your browser for next time.
 | Reset scene objects | Reset button |
 | Toggle sound | Speaker button |
 
+## Blender and MCP
+
+You can already exchange files with Blender. **Blender MCP is optional** and
+runs separately from this repository.
+
+| Goal | Workflow |
+| --- | --- |
+| Inspect the visual scene | In [Blender 5.3](https://www.blender.org/download/releases/5-3/), import `public/worlds/demo-office/output/world/0-world-500k.spz` directly. Native splat import also supports Gaussian PLY. |
+| Inspect collision geometry | After [USD setup](./scripts/usd-export/README.md#setup), run `npm run export:usd -- demo-office --no-splat --up-axis z --out demo-office-mesh.usdz`. Import `demo-office-mesh.usdz`. This export omits the visual splat. |
+| Add a mesh prop | Export a self-contained GLB into `public/worlds/<slug>/output/chair/0-chair.glb`. Reload the editor, click **chair** in **Assets**, adjust its scale and position, then save. Use your own world to keep the tracked sample clean. |
+
+Check the floor, up axis and scale before aligning raw splats and exported
+meshes. Raw splat files alone do not apply the scene's placement settings.
+After moving obstacles, rebuild the simulation map before testing new routes.
+
+An optional [Blender Lab MCP server](https://www.blender.org/lab/mcp-server/)
+lets a compatible assistant work inside Blender. For example, ask it to build
+a freestanding obstacle and export a GLB, then place the obstacle in the editor
+and test whether the route changes. Blender Lab warns that generated Python
+runs without a sandbox. Use an isolated environment with copies of your assets.
+
+## World Labs Atlas
+
+The cloud pipeline uses the [Atlas Developer API](https://docs.atlas.worldlabs.ai/task-overview).
+It needs your own [Atlas project key](https://docs.atlas.worldlabs.ai/projects-and-api-keys)
+and a Python 3.10+ environment for CPU geometry processing. No local GPU,
+FastAPI server or Blender installation is required. After `npm ci`, run the
+following from the repository root in an activated Python environment.
+
+```bash
+python -m pip install -r backend/requirements-navigation.txt
+export IMAGEWORLD_NAV_PYTHON="$(python -c 'import sys; print(sys.executable)')"
+npm run dev -- --hostname 127.0.0.1
+```
+
+In PowerShell, replace the `export` line with
+`$env:IMAGEWORLD_NAV_PYTHON = (Get-Command python).Source`.
+
+1. Choose **Build a scene → Cloud · Atlas**. Add 1–8 overlapping photos of the
+   same space. For example, photograph a desk, the doorway and the adjoining
+   corridor. Include the floor. Pick a level view with **Make first** and enter
+   the camera's height above the floor in metres (default 1.6).
+2. Choose how much to generate. With two or more photos, leave the description
+   blank to reconstruct from the captured views alone. A description such as
+   *a sunlit office with oak floors and white walls* requests seven
+   [additional camera views](https://docs.atlas.worldlabs.ai/api-reference/atlas-generate).
+   A single photo always requests seven more views. Generated doorways can be fictitious.
+3. Start with **Draft**, enter your key and choose **Generate with Atlas · Paid**.
+   **Refined** costs more. A local check decodes each photo before uploading.
+   Atlas estimates camera poses and depth, [builds a splat](https://docs.atlas.worldlabs.ai/posed-images-to-splats)
+   and [extracts a mesh](https://docs.atlas.worldlabs.ai/api-reference/splats2-mesh).
+   Canceling sends a best-effort stop request. Completed work may still incur charges.
+4. Open the desktop minimap to inspect the initial A* route. The CPU worker
+   evaluates 10 cm and 5 cm grids with the same 25 cm robot radius. It selects
+   one complete map based on connected area, proximity to captured views and
+   distance from the first camera. Publication requires a connected area of at
+   least 1 m² after clearance, with a route spanning at least 1 m. This checks
+   the reconstructed mesh only. Validate separately in a simulator before
+   using it for robot training. Rebuild the map after moving obstacles.
+
+Keep the camera at about the same height throughout the capture. The CPU
+worker uses the median camera height above the reconstructed floor when at
+least two thirds of distinct captured positions agree (minimum two). Otherwise
+it uses the first camera and a well-observed local floor, falling back to the
+room floor. Generated views never vote on scale. The worker smooths small ripples
+along existing floor edges by at most 8 cm vertically. It leaves unsupported
+cells unknown and checks for steep steps, walls and overhead obstructions.
+The map includes the parts of collision triangles between 12 cm and 1.6 m
+above the floor, so thin rails, legs and shelves can block a route. Check
+`atlas.navigation` in `output/world/0-world.json` for the calibration reference,
+collider cleanup, grid candidates, chosen `cellSize` (metres) and spawn distance.
+Use the exported YAML resolution when converting cells to world coordinates.
+
+**Review a route from photos.** Expand the label above the desktop minimap
+in a newly built Atlas scene. An amber ring marks a section to inspect when
+the warning has a location. The panel suggests a follow-up photo or measurement.
+The [offline checker](./docs/ROUTE_CONFIDENCE.md) also accepts named paths
+in viewer metres and uses the saved files without calling Atlas.
+
+```bash
+python -m backend.tools.assess_routes public/worlds/<slug>
+```
+
+**Check the map against a real scan.** The offline
+[scan evaluator](backend/tools/scan_navigation.py) compares the exported spawn-connected
+mask with a scan of the same storey. Supply a local NumPy archive containing
+`xyz` (N × 3, Z-up metres) and `camera_xy` (at least three distinct horizontal
+positions in scan metres, ordered like the captured views). Give the approximate
+floor height in the scan frame, for example 0 for a levelled scan.
+
+```bash
+python -m backend.tools.scan_navigation public/worlds/<slug> ../local-scans/reference.npz --floor-z 0
+```
+
+`metric.recall` measures the fraction of scan-supported traversable area retained.
+`metric.verified_share` measures how much of the exported mask the scan supports.
+Check camera registration error and unobserved areas before interpreting conflicts.
+The separate scale diagnostic uses reference data and does not change your world.
+Keep sensitive scans and key files outside the entire checkout, in a local
+folder you do not sync. Git ignores do not protect files served by the site
+or included in a directory archive. Only use shareable inputs in the demo.
+
+**Rebuild an existing Atlas scene offline.** Use the original unedited scene
+each time. Each command creates a new copy under the specified parent and
+refuses to overwrite an existing one. Neither calls World Labs.
+
+```bash
+python -m backend.tools.rebuild_atlas public/worlds/<slug> .artifacts/rebuilt
+python -m backend.tools.rebuild_atlas public/worlds/<slug> .artifacts/explore --largest
+```
+
+The second command starts in the largest connected region. It can move the
+spawn across a wall, so use it for exploration, not for measuring how far
+you can walk from the first camera. Both copies contain the original images.
+
+**Limits and recovery** · Still PNG, JPEG or WebP, up to 10 MB and 40 MP per
+photo, 48 MB total. Descriptions can contain up to 1,000 characters.
+The scene includes the source images, description and camera provenance.
+If the splat was saved but mesh creation or navigation failed, inspect
+`.artifacts/photo-staging/<slug>/` before paying for another job. Canceled jobs
+discard local staging files. Check your Atlas project for cloud assets and charges.
+
+World Labs [plans to release code and model weights in early 2027](https://worldlabs.ai/blog/atlas-paper).
+Local Atlas inference remains future work. There is also a separate
+[Atlas workflow in Blender](https://docs.atlas.worldlabs.ai/blender).
+
 ## Generated project format
 
-Every world is self-contained:
+Worlds live under `public/worlds/<slug>/`. The exact files depend on the
+pipeline and available detail levels.
 
 ```text
 public/worlds/<slug>/
-├── project.json                 # Project identity, display name, generator
-├── scene.json                   # Placements, physics, lighting, ground calibration
-├── source/
-│   └── 0-source.png             # Original input
-└── output/
-    ├── world/
-    │   ├── 0-world.json         # Asset manifest + coordinate metadata
-    │   ├── 0-world-full_res.spz # Gaussian splat, ~4-10x smaller than the PLY it came from
-    │   ├── 0-world-500k.spz     # Viewer LODs
-    │   ├── 0-world-150k.spz
-    │   ├── 0-world-100k.spz
-    │   ├── 0-world-full_res.ply # Lossless original; props are cut from this
-    │   ├── 0-world.glb          # Collision mesh
-    │   └── 0-world-pano.png     # 360 panorama (Marble only)
-    └── sfx/                     # World ambience
+├── project.json                 # Display name and generator
+├── scene.json                   # Placements, ground, scale and lighting
+├── source/                      # Source media or reference image
+├── output/
+│   ├── world/
+│   │   ├── 0-world.json         # Manifest and coordinate metadata
+│   │   ├── 0-world-500k.spz     # Example visual level of detail
+│   │   ├── 0-world-full_res.ply # Local full-resolution splat, when available
+│   │   ├── 0-world-full_res.spz # Atlas splat or local compressed splat
+│   │   ├── 0-world-cameras.json # Atlas captured and generated cameras
+│   │   ├── 0-world-walkable.*   # Minimap and optional initial route
+│   │   ├── 0-world.glb          # Background collision mesh
+│   │   └── 0-world-pano.png     # Optional Marble panorama
+│   ├── chair/0-chair.glb        # Example user-supplied mesh
+│   └── sfx/                     # Ambience
+└── export/                      # Optional USD bundles and navigation maps
 ```
 
-Both pipelines write the same layout, so a world is interchangeable regardless of
-how it was made. The scanner discovers versions and assets from disk by the
-`<index>-<name>.<ext>` convention — **a file that does not follow it is silently
-ignored**, which is the first thing to check when an asset is on disk but will
-not load. Failed jobs stay hidden in a staging directory and are cleaned up
-rather than appearing as half-built worlds.
+Keep the `<index>-<name>.<ext>` convention for versioned assets. The
+[scanner](./src/utils/worldsScanner.ts) discovers files on disk.
+Check `metric_scale_factor`, `flip_y` and `ground_plane_offset` in the
+manifest together with overrides such as `metricScaleFactor` and
+`groundPlaneOffset` in `scene.json`. The
+[implementation notes](./docs/IMPLEMENTATION.md) explain the transforms.
 
-`0-world.json` and `scene.json` both carry `metric_scale_factor`, `flip_y`, and
-`ground_plane_offset`; `scene.json` wins. Getting these wrong yields a room of
-the wrong size or upside down — Marble's scale factor is emphatically not 1. The
-transform chain is written out in
-[the implementation notes](./docs/IMPLEMENTATION.md).
-
-A generated world can also leave the browser: the USD export drives it into
-Isaac Sim as a navigable environment, with the Gaussian splat as the camera's
-view and the collision mesh as PhysX geometry. The whole chain — export, build
-the occupancy map, check it under `map_server`'s rules, judge whether it is
-good enough to train a VLN agent on, plan on it with nav2, and drive a robot
-along the plan — runs as one command:
-
-```bash
-python scripts/isaac-sim/pipeline.py demo-office
-```
-
-Steps, measured results, and the version that matters are in
-[the Isaac Sim notes](./docs/ISAAC_SIM.md).
-
-The driving works. The VLN bar is a different matter: none of the eight captured
-worlds clears it, and no single criterion explains why — one is too open for a
-route to need a turn, one is structured but too small to yield episodes, one is
-in pieces. A synthetic five-room fixture put through the same unmodified chain
-*does* clear it, 5/5, which places the limit on what gets captured rather than on
-the map builder. The gate says which criterion fails, why, and draws the graph so
-the verdict can be checked by eye.
-
+Back up whole world directories. Generated worlds are ignored by git, except
+for the bundled samples. Video jobs also keep checkpoints and evaluation
+artifacts under `.artifacts/reconstruction-jobs/`.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    A["Photo"] --> B["Local SHARP"]
+    J["1–8 photos + optional prompt"] --> C["World Labs Atlas API"]
+    D["Walkthrough video"] --> E["COLMAP + Splatfacto"]
+    B --> F["Local world files"]
+    C --> K["CPU collision and A* checks"] --> F
+    E --> F
+    F --> G["Browser viewer and editor"]
+    F --> H["OpenUSD export"]
+    H --> I["Isaac Sim map and route checks"]
+```
+
 | Layer | Technology | Responsibility |
 | --- | --- | --- |
-| Web app | Next.js 15, React 19, TypeScript | Routing, upload workflow, streamed generation state |
-| 3D runtime | React Three Fiber, Three.js, Spark | Gaussian splats, GLB assets, cameras, rendering |
-| Physics | `@react-three/rapier` | Colliders and rigid/static/ghost object bodies |
-| State and UI | Zustand, Radix Themes, Tailwind CSS | Viewer state, controls, editor interface |
-| AI service | FastAPI, PyTorch | Local model lifecycle and inference endpoints |
-| Local reconstruction | Apple SHARP | Single-image Gaussian splat |
-| Cloud reconstruction | World Labs Marble | Generative world model, via the user's own key |
-| Collision | scikit-image, trimesh | Voxel collision mesh and ground calibration from the splat cloud |
-
-The browser-facing generation route coordinates the whole pipeline, streams
-newline-delimited progress events, propagates cancellation, applies per-stage
-timeouts, and publishes the project only after generation succeeds.
-
-Backend endpoints for the retired object pipeline (`/api/segment`, `/api/crop`,
-`/api/image-to-3d`, `/api/generate-sfx`, `/api/inpaint`) still exist and still
-work — they are lazily loaded, so keeping them costs nothing until called.
-
-Heavy endpoints run through a semaphore on a worker thread, so inference neither
-blocks the event loop nor lets two jobs contend for VRAM: concurrent requests
-queue instead.
+| Web app | Next.js 15, React 19, TypeScript | Uploads, image jobs and publishing |
+| Runtime | Three.js, React Three Fiber, Spark, Rapier | Splat rendering, physics and cameras |
+| Local AI | FastAPI, PyTorch | Inference, GPU scheduling and video jobs |
+| Geometry | scikit-image, trimesh | Collision meshes, scale and walkable surfaces |
+| Simulation | OpenUSD, Isaac Sim, Nav2 | Map building, route planning and robot trials |
 
 ## Configuration
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `IMAGEWORLD_BACKEND_URL` | `http://localhost:8000` | Address of the local FastAPI service |
+| `IMAGEWORLD_NAV_PYTHON` | USD export venv, then `python` | Python executable for Atlas input and navigation checks |
+| `IMAGEWORLD_BACKEND_URL` | `http://localhost:8000` | FastAPI address for Next.js server requests |
+| `NEXT_PUBLIC_IMAGEWORLD_BACKEND_URL` | `http://localhost:8000` | FastAPI address for direct browser requests, including video jobs |
 | `IMAGEWORLD_AUTH_SECRET` | unset | HMAC key for session cookies. Set **with** the password to require sign-in |
 | `IMAGEWORLD_ACCESS_PASSWORD` | unset | The password that opens this instance. Set **with** the secret |
 | `IMAGEWORLD_LOCAL_TOOLS` | unset | Re-opens the "open world folder" / "open terminal" **routes** in a production build |
@@ -285,60 +350,31 @@ queue instead.
 | `IMAGEWORLD_DOCS` | unset | `true` serves the backend's `/docs` and `/openapi.json` |
 | `IMAGEWORLD_MAX_UPLOAD_BYTES` | `1073741824` | Per-request upload allowance for the backend |
 
-```powershell
-$env:IMAGEWORLD_BACKEND_URL = "http://localhost:8000"
-npm run dev
+Set both backend URLs before starting Next.js if the backend address changes.
+The browser sends video directly to FastAPI. Atlas jobs send the photos,
+description and key to the Next.js host. Use a trusted host. The server calls
+World Labs with the key. Image2World does not persist Atlas keys in browser
+storage, job files or world files. Treat everything in `public/worlds` as public.
+
+### Local access
+
+Use a trusted local machine. The FastAPI backend has no login. Origin checks
+help protect browser requests but do not authenticate other clients. Keep the
+local tools disabled on shared servers. They can open programs and change
+files on the host.
+
+To enable the single-operator sign-in, set **both** variables in `.env.local`
+and restart the app. Generate a random secret and use a separate long password.
+With only one variable set, login stays disabled.
+
+```dotenv
+IMAGEWORLD_AUTH_SECRET=<your-random-secret>
+IMAGEWORLD_ACCESS_PASSWORD=<your-password>
 ```
 
-The Marble API key is **not** an environment variable — it is entered in the
-create dialog and kept in your browser's local storage, so a deployed instance
-never holds anyone's credentials.
-
-> The local-tool routes spawn a file manager or a terminal **on whichever
-> machine runs the server**. They 404 in production for that reason. Only set
-> `IMAGEWORLD_LOCAL_TOOLS=true` (plus the `NEXT_PUBLIC_` twin, to show the
-> buttons) when the server is your own machine. The two are separate because
-> Next inlines `NEXT_PUBLIC_*` at build time, so a single prefixed flag could
-> be baked into the server bundle and never turned off again.
-
-Both layers refuse writes that did not come from this app's own pages: the Next
-routes require a header no cross-site request can set without a preflight, and
-the backend rejects any non-`GET` carrying an unknown `Origin`. Requests with no
-`Origin` at all — curl, the Next server's own calls — still go through, since
-anything running locally can already reach the files directly.
-
-### Requiring a sign-in
-
-That check answers *where a request came from*, not *who is making it*: it stops
-another site driving this API inside your browser, and does nothing about
-someone pointing curl at the host. On a laptop that is fine. On anything
-reachable by other people it is not — a single request can occupy the GPU for
-minutes and spend a Marble key.
-
-Set both of these and the instance closes:
-
-```bash
-IMAGEWORLD_AUTH_SECRET=$(openssl rand -hex 32)
-IMAGEWORLD_ACCESS_PASSWORD='something long and yours'
-```
-
-One password, because this authenticates the person who deployed the instance
-rather than a directory of users. Signing in sets an `HttpOnly`, `SameSite=Lax`
-session cookie signed with the secret; the pages, the API and the world files
-under `/worlds/` all check it. Setting only one of the two leaves
-authentication **off** on purpose — a secret with no password would lock you
-out, and a password with no secret would issue cookies nothing could verify.
-
-Every generated world records an `owner` either way, so worlds made before you
-switch the gate on keep working, and ones made after belong to whoever made
-them. Worlds with no owner recorded are shared rather than hidden.
-
-The backend binds loopback by default and has no authentication of its own, so
-it is not something to hand to a shared network without thinking about it
-first.
-
-The variable names keep the older `IMAGEWORLD_` spelling deliberately; renaming
-them would break existing configurations. Same for the browser storage keys.
+The session cookie is signed and HTTP-only. This is a local access control,
+not a multi-user deployment configuration. Do not expose the app or the world
+files directly to the internet.
 
 ## Development
 
@@ -363,6 +399,11 @@ way back to one. Closing the tab no longer stops the work, and starting a second
 generation while one is running answers 409 with the running job's id instead of
 queueing behind the GPU lock.
 
+Photo uploads use multipart form data with a `name` and repeated `file` fields
+in camera order. The default `provider=sharp` accepts one photo. Atlas requires
+`provider=atlas` and `atlasApiKey`. Optional fields are `prompt`, `cameraHeight`
+(0.5–3 m) and `quality` (`draft` or `refined`). Requests with `marbleApiKey` are rejected.
+
 The same checks run on every push and pull request via
 `.github/workflows/ci.yml`, alongside the backend suites that need no GPU. Three
 backend suites are deliberately left out of CI — an environment smoke script, one
@@ -375,12 +416,29 @@ Tests alone (Node's built-in runner, no extra dependencies):
 npm test
 ```
 
+After `npm run build`, check the full Atlas pipeline offline in a temporary
+directory. This starts its own production server on loopback. A test transport
+supplies local assets to the SDK and rejects unrecognized requests. No key,
+GPU or credits are needed.
+
+```bash
+python -m pip install -r backend/requirements-navigation.txt
+python scripts/verify_atlas.py
+```
+
+The check submits two photos and a prompt, verifies a route around a wall,
+and reads the exported map back. It also checks cancellation across routes,
+invalid photos and recovery after a failed navigation check. The synthetic
+geometry exercises the pipeline. Evaluate reconstruction quality separately
+with real captures.
+
 For browser and HTTP regression checks, start the web server, then run:
 
 ```bash
 python scripts/verify_landing.py
 python scripts/verify_api.py
 python scripts/verify_assets.py
+python scripts/verify_preview_flow.py
 ```
 
 These require Python Playwright (`pip install playwright` and
@@ -420,7 +478,7 @@ separate opt-in — `npm run assets:spz -- --prune`. `full_res.ply` is never
 pruned: it is the lossless original that `/api/extract-prop` cuts props from and
 that `assets:lod` rebuilds the detail levels from.
 
-Rebuild the background collision proxy and ground calibration for a world.
+Rebuild the background collision proxy and ground calibration for a SHARP world.
 Generation does this automatically; the script is for re-running it with
 different settings:
 
@@ -443,57 +501,50 @@ bodies, and colliders:
 npm run export:usd -- <world-slug>
 ```
 
-The background collision mesh, objects, lights, and physics load anywhere.
-Rendering the splat additionally needs an OpenUSD 26.03+ runtime that implements
-the schema — Isaac Sim 5.1 ships 24.05 and cannot, so pass `--no-splat` for
-simulation targets. This also needs a one-time Python environment — see
-[`scripts/usd-export/README.md`](./scripts/usd-export/README.md).
+After the [USD setup](./scripts/usd-export/README.md), follow the
+[Isaac Sim notes](./docs/ISAAC_SIM.md) for simulator and Nav2 prerequisites.
+The project tested splat rendering in Isaac Sim 6.0.1. Use `--no-splat` for
+mesh-only targets such as Isaac Sim 5.1. With the full environment set up,
+run the simulation pipeline with `python scripts/isaac-sim/pipeline.py demo-office`.
 
-Useful entry points:
+### Useful entry points
 
 | Path | Purpose |
 | --- | --- |
-| `src/app/api/generate/route.ts` | End-to-end generation coordinator |
+| `src/app/api/generate/route.ts` | Photo generation coordinator |
 | `src/components/WorldViewer.tsx` | Interactive world runtime |
 | `src/modules/scene/PlacementEditor.tsx` | Scene graph and placement editor |
 | `src/utils/worldsScanner.ts` | Local project and asset discovery |
 | `backend/server.py` | FastAPI model endpoints |
+| `backend/reconstruction_jobs.py` | Video job state, previews and refinement |
+| `scripts/isaac-sim/benchmark_navigation.py` | Offline map evaluation |
 | `scripts/usd-export/export_world_usd.py` | OpenUSD bundle export |
 
 ## Current limitations
 
-Everything below applies to the **local** pipeline. Marble worlds are closed on
-every side and stay sharp as you move, which is what you pay for.
-
-- SHARP performs **single-view reconstruction**, not 360° capture. Measured on a
-  real room, 8 of 24 directions at body height had no geometry at all, all of
-  them behind the camera.
-- The collision mesh is therefore not a sealed room: walk past the edge of what
-  the photo could see and you pass through. The flat ground plane is what keeps
-  you from falling, so you end up standing in empty space rather than plummeting.
-- Leaving the capture pose smears occluded regions into streaks. This is
-  inherent, not a tuning problem — single-view gives each pixel one depth, so
-  objects on a desk become flat patches with no sides. Filtering the point cloud
-  was tried and measured, and does not help; it only leaves holes.
-- Local generation is GPU-intensive, and first use downloads several GB.
-- Some upstream models have licenses or access conditions that differ from this
-  repository's source license.
-
-These constraints are documented deliberately: reproducible expectations make
-the project more useful than a polished demo that hides its boundaries.
+- A single photo cannot measure hidden geometry. SHARP can leave holes or
+  streaks as you move away from the original view. Generated areas in Atlas or
+  legacy Marble worlds can look plausible while disagreeing with the real room.
+- A visible surface may lack a collider. Recheck traversability after editing
+  geometry. A browser walkthrough alone cannot validate a robot route.
+- Video training currently depends on a Windows and WSL setup. See
+  [quality evaluation](./docs/RECONSTRUCTION_QUALITY.md) for the scope of
+  the held-out view metrics.
+- Source code and model weights have separate licenses. See [NOTICE](./NOTICE).
 
 ## Roadmap
 
-- SPZ output for the local pipeline. Marble already returns SPZ, roughly a
-  quarter the bytes per splat of the PLY that SHARP produces
-- A self-hosted world model as an alternative to a paid API. Matrix-3D is the
-  leading candidate — MIT licensed and it fits in 12 GB — though renting a cloud
-  GPU to run it is not obviously cheaper than Marble's $1.20 per world
-- Resumable generation jobs and persistent inference queues
-- Portable world bundles for sharing. OpenUSD export (`npm run export:usd`)
-  covers the simulation path (Isaac Sim / Omniverse), not general sharing
-- A cross-platform model setup and hardware diagnostic command
-- More automated browser, pipeline, and visual regression coverage
+The following are proposed improvements. They are not available in the upload dialog.
+
+- **Atlas validation** · Compare captured-only and prompted results on the
+  same rooms, visualize generated coverage and evaluate local inference when
+  weights and licensing are available.
+- **Blender MCP** · Test a complete editing loop. Add a mesh obstacle, check
+  the alignment, regenerate the map and compare routes before and after.
+- **Navigation reports** · Compare disconnected regions and route coverage
+  across scene revisions.
+- **Portable setup** · Check model paths, GPU support and video dependencies.
+  Package worlds for sharing independently of the training environment.
 
 ## Contributing
 
@@ -501,7 +552,12 @@ Issues, experiments, and pull requests are welcome. The most useful
 contributions include a reproducible input, the observed output, hardware and
 model details, and before/after media when visual quality is involved.
 
-Before submitting a change:
+After staging, run `npm run check:privacy` locally before committing. It checks
+the Git index for unexpected world directories, common scan files, local
+environment files and World Labs live key patterns. Review the staged diff
+as well. The check cannot identify people or private places in images.
+
+Before submitting a change, run the full checks.
 
 ```bash
 npm run check
@@ -516,12 +572,12 @@ Image2World source code is released under the [MIT License](./LICENSE).
 Downloaded or bundled model weights are governed by their respective upstream
 licenses — [`NOTICE`](./NOTICE) lists which model each pipeline actually uses
 and where its terms live. Review them before commercial deployment, including
-World Labs' terms if you generate through Marble.
+World Labs' terms if you generate through Atlas.
 
 ## Acknowledgements
 
 Image2World builds on SHARP from Apple Machine Learning Research and
-[Marble](https://www.worldlabs.ai/) from World Labs for reconstruction, plus
+[Atlas](https://docs.atlas.worldlabs.ai/task-overview) from World Labs for reconstruction, plus
 Three.js, React Three Fiber, Spark, and Rapier for the runtime.
 
 The retired object pipeline — still present as backend endpoints — uses

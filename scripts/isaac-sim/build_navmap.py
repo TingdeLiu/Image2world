@@ -140,7 +140,7 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 usd_path = os.path.abspath(args.usd).replace("\\", "/")
 os.makedirs(args.out, exist_ok=True)
 name = os.path.splitext(os.path.basename(args.usd))[0]
-report = {"usd": usd_path, "cell_size": args.cell_size, "robot_height": args.robot_height}
+report = {"usd": os.path.basename(usd_path), "cell_size": args.cell_size, "robot_height": args.robot_height}
 try:
     with open(os.path.join(os.environ["ISAAC_PATH"], "VERSION"), encoding="utf-8") as fh:
         report["isaac_sim"] = fh.read().strip()
@@ -782,12 +782,9 @@ with open(yaml_path, "w", encoding="utf-8") as fh:
     fh.write(f"resolution: {args.cell_size}\n")
     fh.write(f"origin: [{x0}, {y0}, 0.0]\n")
     fh.write("negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n")
-# Normalised, because otherwise the report records however the caller happened
-# to spell `--out`: the same build run twice, once with a relative path and once
-# absolute, produced two different JSON files and a diff that looked like the
-# map had changed when only the command line had.
-report["navmap_png"] = os.path.abspath(png).replace("\\", "/")
-report["navmap_yaml"] = os.path.abspath(yaml_path).replace("\\", "/")
+# Keep the exported map portable and local directory names out of public JSON.
+report["navmap_png"] = os.path.basename(png)
+report["navmap_yaml"] = os.path.basename(yaml_path)
 print(f"  wrote {png}\n  wrote {yaml_path}")
 
 with open(os.path.join(args.out, f"{name}-navmap.json"), "w", encoding="utf-8") as fh:

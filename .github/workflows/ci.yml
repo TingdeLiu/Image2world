@@ -24,6 +24,8 @@ jobs:
           node-version: '24'
           cache: npm
 
+      - run: npm run check:privacy
+
       - run: npm ci
 
       - run: npm run lint
@@ -39,10 +41,13 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Install browser test dependencies
+      - name: Install browser and navigation test dependencies
         run: |
-          python -m pip install playwright
+          python -m pip install playwright -r backend/requirements-navigation.txt
           python -m playwright install --with-deps chromium
+
+      - name: Check Atlas generation and navigation offline
+        run: python scripts/verify_atlas.py
 
       - name: Check the running production server
         run: |
@@ -75,7 +80,7 @@ jobs:
       - name: Install CPU test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest numpy scipy scikit-image trimesh fastapi python-multipart usd-core
+          python -m pip install pytest -r backend/requirements-navigation.txt fastapi python-multipart usd-core
 
       # `scripts/isaac-sim/test_pipeline.py` needs none of the four toolchains
       # `pipeline.py` drives. What it pins is the Windows -> WSL path
@@ -113,9 +118,17 @@ jobs:
       # Everything else is pure CPU geometry or job-state logic.
       # `python -m pytest`, not `pytest`: only the module form puts the repo
       # root on sys.path, and every suite imports `backend.*` from there.
+      # The derived graph is ignored by git. Without it, four camera placement
+      # tests in test_vlnviews.py skip on every fresh checkout.
+      - name: Build the reference viewpoint graph
+        run: python scripts/isaac-sim/vln_check.py public/worlds/reference-rooms/export/reference-rooms-navmap.yaml --no-png
+
       - name: Run CPU test suites
         run: |
           python -m pytest -q \
+            backend/test_atlas_navigation.py \
+            backend/test_scan_navigation.py \
+            backend/test_route_confidence.py \
             backend/test_collider.py \
             backend/test_metric_scale.py \
             backend/test_props.py \

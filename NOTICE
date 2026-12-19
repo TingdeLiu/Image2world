@@ -11,10 +11,10 @@ WHAT THE GENERATION PIPELINE ACTUALLY USES
       Local single-image reconstruction. Apple ML Research license.
       Downloaded during backend setup.
 
-  Marble (World Labs)
+  Atlas (World Labs)
       Optional cloud generation, called with the user's own API key.
-      Governed by World Labs' terms of service; usage is billed to the
-      key holder, not to this project.
+      World Labs' terms apply and usage is billed to the key holder.
+      The bundled Demo Office scene was created with the earlier Marble service.
 
 RETIRED, BUT STILL PRESENT AS BACKEND ENDPOINTS
 

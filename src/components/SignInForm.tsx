@@ -85,9 +85,7 @@ export function SignInForm({ next }: { next?: string }) {
         </button>
 
         <p className="mt-6 font-mono text-[10px] leading-relaxed text-white/30">
-          This instance runs generation on its own GPU and can spend a Marble
-          key, so it is not left open. Unset IMAGEWORLD_AUTH_SECRET to turn the
-          gate off.
+          Sign in to open local scenes and start reconstruction jobs.
         </p>
       </form>
     </main>

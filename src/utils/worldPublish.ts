@@ -41,8 +41,9 @@ export type MoveOutcome = 'renamed' | 'copied'
  *
  * Throws only if both routes fail, leaving the source where it was.
  */
-export async function moveDirectory(from: string, to: string): Promise<MoveOutcome> {
+export async function moveDirectory(from: string, to: string, checkActive?: () => void): Promise<MoveOutcome> {
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    checkActive?.()
     try {
       fs.renameSync(from, to)
       return 'renamed'

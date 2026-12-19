@@ -4,6 +4,7 @@
 side, writes three things for `compose_video.py` to put together:
 
     first/NNNNNN.jpg   a camera on the robot's nose, looking where it walks
+                       (or held level at a fixed height: --record-eye-height)
     chase/NNNNNN.jpg   a camera following behind it
     topdown.png        one orthographic render of the route, cut below the ceiling
     poses.jsonl        the robot's pose for every frame, and meta.json
@@ -63,7 +64,7 @@ class Recorder:
     def __init__(self, stage, out_dir, every=2, first_res=(1920, 1080),
                  chase_res=(1280, 1080), first_hfov=80.0, chase_hfov=65.0,
                  chase_back=2.0, chase_height=0.85, nose=(0.50, 0.0, 0.12),
-                 pitch_deg=-8.0, fill_light=1000.0):
+                 pitch_deg=-8.0, eye_z=None, fill_light=1000.0):
         import omni.replicator.core as rep
 
         self.rep = rep
@@ -74,6 +75,12 @@ class Recorder:
         self.chase_height = chase_height
         self.nose = nose
         self.pitch = math.radians(pitch_deg)
+        # A fixed world height for the first-person camera, or None to ride on
+        # the nose. Spot's nose is at about 0.6 m, and pitched down from there
+        # some 40% of the picture is floor within 3 m, seen at an angle the
+        # scanner never had. A level view at capture height may be sharper.
+        self.eye_z = eye_z
+        self.pitch_deg = pitch_deg
         for sub in ("first", "chase"):
             os.makedirs(os.path.join(out_dir, sub), exist_ok=True)
         if fill_light:
@@ -168,7 +175,8 @@ class Recorder:
         # First person: on the nose, heading smoothed so the gait's sway does
         # not shake the picture, pitched a little down to see the floor ahead.
         fx, fy, fz = self.nose
-        eye = (x + c * fx - s * fy, y + s * fx + c * fy, z + fz)
+        eye = (x + c * fx - s * fy, y + s * fx + c * fy,
+               z + fz if self.eye_z is None else self.eye_z)
         reach = 10.0
         target = (eye[0] + c * reach, eye[1] + s * reach, eye[2] + reach * math.tan(self.pitch))
         self.first_op.Set(_look_at(eye, target))
@@ -224,6 +232,7 @@ class Recorder:
         meta["frames"] = self.saved
         meta["every"] = self.every
         meta["topdown"] = getattr(self, "topdown", None)
+        meta["first_person"] = {"eye_z": self.eye_z, "pitch_deg": self.pitch_deg}
         with open(os.path.join(self.out_dir, "meta.json"), "w", encoding="utf-8") as fh:
             json.dump(meta, fh, indent=2)
         print(f"record: {self.saved} frames -> {self.out_dir}")

@@ -2,8 +2,12 @@
   "name": "image2world",
   "version": "0.1.0",
   "private": true,
+  "overrides": {
+    "postcss": "^8.5.23"
+  },
   "scripts": {
     "dev": "next dev",
+    "demo": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -14,7 +18,8 @@
     "assets:ply": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/usd-export/run.mts --spz-to-ply",
     "test:usd": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/usd-export/run.mts --pytest",
     "test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --test \"src/**/*.test.ts\"",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
+    "check:privacy": "node scripts/check-privacy.mjs",
+    "check": "npm run check:privacy && npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -24,8 +29,9 @@
     "@react-three/postprocessing": "^3.0.4",
     "@react-three/rapier": "^2.2.0",
     "@sparkjsdev/spark": "^2.0.0",
+    "@worldlabsai/client": "0.8.0",
     "leva": "^0.10.1",
-    "next": "^15.1.0",
+    "next": "^15.5.31",
     "postprocessing": "^6.36.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -41,7 +47,7 @@
     "@types/react-dom": "^19",
     "@types/three": "^0.180.0",
     "eslint": "^9",
-    "eslint-config-next": "^15.1.0",
+    "eslint-config-next": "^15.5.31",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

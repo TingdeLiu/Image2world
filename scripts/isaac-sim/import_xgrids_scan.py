@@ -7,17 +7,11 @@ metres, Z-up) and `ply-result/point_cloud/iteration_100/point_cloud*.ply` (a
 3DGS splat in the same frame, at five levels of detail). Nothing else in it is
 read -- `render/` and `render2/` are LCC's own streaming formats.
 
-Unlike every other world in this tree, a scan arrives already metric, so there
-is no scale to calibrate. What it does arrive with is a tilt. The scanner's
-SLAM estimates gravity, and on `example-scan` the floor comes out as a plane
-leaning 0.42 deg -- 0.3 m of fall across a 70 m building, with residuals of
-only +-8 cm around the plane. That is drift, not architecture, and it is not
-harmless here: `build_navmap.py` casts from the TOP of the `floor` part and
-`navigate.py` spawns from its BOTTOM, so a tilted floor puts those two 0.6 m
-apart instead of 0.15. So the scan is levelled -- one rigid transform, applied
-to the mesh and to every splat (positions and orientations) alike -- and the
-transform is written into the manifest so the scanner's own frame can always
-be got back, for instance to line the world up with the robot's `.pcd` map.
+The scan is metric. A small gravity estimation error can still cause the
+floor height to drift across a large building, affecting both map generation
+and spawning. One rigid transform levels the mesh and all splat positions
+and orientations together. The manifest records the transform so a robot's
+`.pcd` map can be aligned with the resulting world.
 
 The collider is split into `floor` / `wall` / `ceiling` parts, because
 `build_navmap.py` refuses a collider with no `floor` part rather than guess
@@ -57,10 +51,8 @@ def plane_fit(points, weights):
 def find_floor(mesh, band=0.15):
     """The main floor's plane, from the mesh's own upward-facing area.
 
-    The floor is the height with the most upward-facing area. On a building
-    scan that is not a given -- `example-scan` also sees 135 m2 of the storey
-    below through its atrium -- but the floor being scanned wins by a factor of
-    four, and the result is printed so a wrong pick is visible.
+    Choose the height with the most upward-facing area. Check the printed
+    result if the scanner could also see another storey.
     """
     normals, centres, areas = mesh.face_normals, mesh.triangles_center, mesh.area_faces
     up = normals[:, 2] > 0.95
@@ -253,7 +245,7 @@ def main():
             "mesh": "mesh/mesh.ply",
             "splats": splats,
             # world = levelling @ scanner. Invert it to get back to the scanner's
-            # own frame -- the one dh_map.pcd and LCC's own viewer use.
+            # original frame, shared with the source point cloud and LCC.
             "levelling_transform": np.round(transform, 9).tolist(),
             "floor_plane_before": {"a": float(coef[0]), "b": float(coef[1]), "c": float(coef[2]),
                                    "tilt_deg": round(tilt, 4)},

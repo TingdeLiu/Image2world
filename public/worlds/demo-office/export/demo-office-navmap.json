@@ -1,5 +1,5 @@
 {
-  "usd": "D:/Tyndall Labs/image2world/public/worlds/demo-office/export/demo-office.usdz",
+  "usd": "demo-office.usdz",
   "cell_size": 0.05,
   "robot_height": 0.6,
   "isaac_sim": "6.0.1-rc.7+release.42383.32955d8d.gl",
@@ -112,6 +112,6 @@
       0.0
     ]
   },
-  "navmap_png": "D:/Tyndall Labs/image2world/public/worlds/demo-office/export/demo-office-navmap.png",
-  "navmap_yaml": "D:/Tyndall Labs/image2world/public/worlds/demo-office/export/demo-office-navmap.yaml"
+  "navmap_png": "demo-office-navmap.png",
+  "navmap_yaml": "demo-office-navmap.yaml"
 }

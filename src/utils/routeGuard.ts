@@ -7,7 +7,7 @@ import { isAppRequest } from './sameOrigin.ts'
  * There are two independent questions and both have to be answered: *where*
  * the request came from (`isAppRequest`, which stops another site driving this
  * API in a visitor's browser) and *who* is asking (`getSession`, which stops
- * anyone who can reach the port from occupying the GPU or spending a Marble
+ * anyone who can reach the port from occupying the GPU or spending an Atlas
  * key). They used to be one question, because only the first was being asked.
  *
  * Combining them into a single guard is the point. Eight routes each remembered

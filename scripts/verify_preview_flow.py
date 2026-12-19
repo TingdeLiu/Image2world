@@ -96,7 +96,7 @@ with sync_playwright() as p:
 
     def open_form():
         page.goto(BASE, wait_until="networkidle")
-        page.get_by_role("button", name="Build from an image").click()
+        page.get_by_role("button", name="Build a scene").click()
         expect(page.get_by_role("dialog")).to_be_visible()
 
     def upload(staged=True):
@@ -115,7 +115,7 @@ with sync_playwright() as p:
     assert len(jobs) == 1 and not published
     page.get_by_role("button", name="Close modal").click()
     page.reload(wait_until="networkidle")
-    page.get_by_role("button", name="Build from an image").click()
+    page.get_by_role("button", name="Build a scene").click()
     expect(page.get_by_role("heading", name="Review your preview")).to_be_visible()
     assert len(jobs) == 1, "Reopening must not upload again"
     page.screenshot(path=str(OUT / "preview-review-desktop.png"), full_page=True)

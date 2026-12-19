@@ -64,7 +64,7 @@ export function HomeLanding({ featuredWorld }: { featuredWorld?: FeaturedWorld }
         <div className="relative z-10 max-w-2xl landing-reveal">
           <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.035] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-white/55">
             <span className="h-1.5 w-1.5 rounded-full bg-[#e5ff63] shadow-[0_0_12px_#e5ff63]" />
-            One image in · a world out
+            Photos & video · navigable 3D
           </div>
 
           <h1 className="font-display max-w-[12ch] text-[clamp(3.7rem,8vw,8.6rem)] leading-[0.84] tracking-[-0.075em] text-[#f5f1e8]">
@@ -72,8 +72,8 @@ export function HomeLanding({ featuredWorld }: { featuredWorld?: FeaturedWorld }
           </h1>
 
           <p className="mt-8 max-w-lg text-base leading-7 text-white/52 sm:text-lg sm:leading-8">
-            Turn a single frame into a space you can walk through—a Gaussian splat you can see,
-            a collision mesh you can bump into, and a scene editor. Your machine. Your worlds.
+            Start with a photo or walkthrough video. Combine overlapping photos and a
+            scene description in Atlas, then follow a planned route through your world.
           </p>
 
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -82,7 +82,7 @@ export function HomeLanding({ featuredWorld }: { featuredWorld?: FeaturedWorld }
               onClick={() => setCreateModalOpen(true)}
               className="group inline-flex h-13 items-center justify-center gap-3 rounded-full bg-[#f2f0e9] px-6 text-sm font-semibold text-[#11120e] transition hover:bg-[#e5ff63]"
             >
-              Build from an image
+              Build a scene
               <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
             </button>
             {featuredWorld && (
@@ -133,7 +133,7 @@ export function HomeLanding({ featuredWorld }: { featuredWorld?: FeaturedWorld }
                 <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-white/68">Live world</span>
               </div>
               <div className="rounded-full border border-white/15 bg-black/40 px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-white/60 backdrop-blur-xl">
-                WebGL · 60 fps
+                WebGL · 3D
               </div>
             </div>
 
@@ -181,7 +181,7 @@ export function HomeLanding({ featuredWorld }: { featuredWorld?: FeaturedWorld }
         <div className="mx-auto w-full max-w-[1480px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
           <div className="grid gap-10 lg:grid-cols-[0.75fr_1.25fr]">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-black/45">Not another image generator</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-black/45">From capture to navigation</p>
               <h2 className="font-display mt-4 max-w-[9ch] text-5xl leading-[0.94] tracking-[-0.055em] sm:text-7xl">
                 Make images inhabitable.
               </h2>
@@ -189,10 +189,10 @@ export function HomeLanding({ featuredWorld }: { featuredWorld?: FeaturedWorld }
 
             <div className="grid gap-px overflow-hidden rounded-2xl border border-black/10 bg-black/10 sm:grid-cols-2">
               {[
-                { Icon: Cube, title: 'A space, not an effect', body: 'The photo becomes a Gaussian splat with a collision mesh, so the room is solid rather than merely visible.' },
+                { Icon: Cube, title: 'Walkable geometry', body: 'Atlas scenes pair Gaussian splats with a collision mesh, a floor map and a planned route.' },
                 { Icon: CursorClick, title: 'Directable scenes', body: 'Move, rotate, scale, duplicate, and rebuild the composition in-browser.' },
-                { Icon: SpeakerHigh, title: 'A world with sound', body: 'Generated ambience gives every scene physical presence.' },
-                { Icon: GlobeHemisphereWest, title: 'Local by design', body: 'Run the open pipeline on your own GPU. Keep your images and worlds private.' },
+                { Icon: SpeakerHigh, title: 'A world with sound', body: 'Explore the scene with ambient audio and physics.' },
+                { Icon: GlobeHemisphereWest, title: 'Choose your workflow', body: 'Run SHARP or video reconstruction locally, or use your own Atlas project for cloud generation.' },
               ].map(({ Icon, title, body }, index) => (
                 <article key={title} className="min-h-64 bg-[#e9e5da] p-7 sm:p-8">
                   <div className="flex items-start justify-between">

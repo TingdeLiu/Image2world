@@ -9,21 +9,21 @@ relying on it:
 
 | Target | Splat | Meshes / lights / physics |
 | --- | --- | --- |
+| **Isaac Sim 6.0.1** | yes, in the [project's simulator tests](../../docs/ISAAC_SIM.md#which-isaac-sim) | yes |
 | **Isaac Sim 5.1** | **no** — ships OpenUSD 24.05, verified: `UsdVol.ParticleField3DGaussianSplat` does not exist and no gsplat extension is bundled | yes |
 | Omniverse RTX (Kit 108+ / OpenUSD 26.03+) | yes | yes |
 | Houdini Solaris (via [houdini-gsplat](https://github.com/plattipus/houdini-gsplat)) | yes | yes |
 | usdview | only with the `hdParticleField` reference renderer, which is not in the `usd-core` pip wheel | yes |
-| Blender | no — native splat I/O is still an open design task ([#159470](https://projects.blender.org/blender/blender/issues/159470)) | yes |
+| [Blender 5.3](https://www.blender.org/download/releases/5-3/) | Import SPZ or Gaussian PLY directly. The USD splat prim is unverified. | Use the mesh export and verify physics settings after import |
 | Apple Quick Look | no | yes |
 
 A stage containing the splat still **opens without error** on OpenUSD 24.05 —
 the prim keeps its type name, is treated as unknown, and is skipped. Verified by
 opening an export with Isaac Sim 5.1's own USD build.
 
-For simulation targets, the useful part of the background is the collision mesh
-(`<n>-world.glb`), which every fully generated world carries. It is exported by
-default under the same transform as the splat, so a `--no-splat` export is a
-complete, walkable scene at a fraction of the size.
+For simulation, check that the world contains a collision mesh
+(`<n>-world.glb`). The exporter applies the same transform to the mesh and
+splat. A `--no-splat` export keeps the mesh and skips the visual background.
 
 The background Gaussian splat is written as a `ParticleField3DGaussianSplat`
 prim, OpenUSD's geometry type for radiance fields, using NVIDIA's
@@ -51,28 +51,31 @@ On macOS/Linux the interpreter is at `scripts/usd-export/.venv/bin/python`.
 ## Usage
 
 ```bash
-npm run export:usd -- home-room
+npm run export:usd -- demo-office
 ```
 
 The npm script prefers `scripts/usd-export/.venv`, then `$IMAGEWORLD_USD_PYTHON`,
 then whatever `python` is on `PATH`. To call it directly:
 
 ```bash
-scripts/usd-export/.venv/Scripts/python scripts/usd-export/export_world_usd.py home-room
+scripts/usd-export/.venv/Scripts/python scripts/usd-export/export_world_usd.py demo-office
 ```
 
 Output lands in `public/worlds/<slug>/export/<slug>.usdz`.
 
-### For Isaac Sim
+### For Blender or mesh-only simulation
 
-Skip the splat it cannot render and switch to Z-up, which is what PhysX and the
-Isaac Sim asset conventions assume (gravity along -Z). The collision mesh,
-objects, and physics are what a simulator needs, and the file gets roughly 2x
-smaller:
+Use Z-up with gravity along -Z. To keep the default export intact, give the
+mesh-only bundle its own filename.
 
 ```bash
-npm run export:usd -- home-room --no-splat --up-axis z
+npm run export:usd -- demo-office --no-splat --up-axis z --out demo-office-mesh.usdz
 ```
+
+In Blender 5.3, import the visual scene separately from
+`public/worlds/demo-office/output/world/0-world-500k.spz`. Check alignment
+against the mesh before editing. A raw SPZ does not carry the full placement
+transform applied by this exporter. See [Blender and MCP](../../README.md#blender-and-mcp).
 
 The exporter warns if the scene floor does not land near the origin. That
 usually means `scene.json` overrode the calibrated `groundPlaneOffset` from the
@@ -128,7 +131,7 @@ every LOD, so there are no `f_rest` coefficients to lose.
 | `--no-objects` | off | Skip foreground objects |
 | `--no-physics` | off | Skip `UsdPhysics` rigid-body and collision APIs |
 | `--no-collider` | off | Skip the background collision mesh |
-| `--no-splat` | off | Skip the Gaussian splat — use for OpenUSD <26.03 runtimes |
+| `--no-splat` | off | Skip the Gaussian splat for a mesh-only target |
 | `--keep-stage` | off | Keep the intermediate stage directory next to the `.usdz` |
 
 Use `--format usda` when inspecting the result: the bundle stays a directory of
@@ -164,8 +167,8 @@ npm run test:usd
 Two halves. Half assert the TypeScript runtime still says what the exporter
 assumes — the background transform in `SplatRenderer.tsx`, the collider
 transform in `WorldCollider.tsx`, `sunPositionFromRotation()`, and the
-`scene.json` precedence rules in `WorldViewer.tsx`. Half export the `home-room`
-fixture and assert the resulting stage: the background matrix really is
+`scene.json` precedence rules in `WorldViewer.tsx`. Half export a local
+fixture and check the resulting stage. The background matrix should be
 `scale · rotateX(180) · translate`, the collider carries `CollisionAPI`, the
 floor lands at the origin, and `--up-axis z` moves height onto Z.
 
@@ -175,8 +178,8 @@ the exporter needs the same change, then update the pattern.
 
 ## Known limitations
 
-- `ParticleField3DGaussianSplat` requires OpenUSD 26.03+ *and* a renderer that
-  implements it — see the support table above. This is the main caveat.
+- Rendering `ParticleField3DGaussianSplat` depends on the target's schema and
+  renderer support. Check the target table above.
 - The export is one-way. There is no USD importer back into the viewer.
 - The background transform, sun direction, and placement semantics are
   duplicated from the TypeScript runtime. `npm run test:usd` guards the

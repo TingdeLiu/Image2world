@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { spawn } from 'child_process'
 import { normalizeWorldReconstruction } from './reconstructionQuality.ts'
+import { parseRouteConfidence } from './routeConfidence.ts'
 import type {
   World,
   WorldEntry,
@@ -422,8 +423,16 @@ function readWorldWalkable(slug: string, files: fs.Dirent[], index: number | und
   if (!Array.isArray(origin) || origin.length !== 2) return undefined
   if (!origin.every((part) => typeof part === 'number' && Number.isFinite(part))) return undefined
 
+  const points = parsed.route_xz
+  const length = number(parsed.route_length_m)
+  const route = length && length > 0 && Array.isArray(points) && points.length >= 2 && points.length <= 10000
+    && points.every((point): point is [number, number] =>
+      Array.isArray(point) && point.length === 2 && point.every(Number.isFinite))
+    ? { points, length, confidence: parseRouteConfidence(parsed.route_confidence, length) } : undefined
+
   return {
     url: worldAssetUrl(slug, png),
+    ...(route ? { route } : {}),
     cellSize,
     cols,
     rows,

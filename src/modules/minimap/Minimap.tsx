@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { chrome } from '../../components/AppChrome'
 import type { WorldWalkable } from '../../types/world'
+import { pointAtDistance, routeAdvice } from '../../utils/routeConfidence'
 
 const SIZE = 132
 
@@ -51,10 +52,12 @@ export function Minimap({
   data,
   poseRef,
   metricScaleFactor = 1,
+  sceneChanged = false,
 }: {
   data: WorldWalkable
   poseRef: MinimapPoseRef
   metricScaleFactor?: number
+  sceneChanged?: boolean
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const markerRef = useRef<HTMLDivElement>(null)
@@ -142,6 +145,15 @@ export function Minimap({
   const aspect = data.cols / Math.max(1, data.rows)
   const width = aspect >= 1 ? SIZE : SIZE * aspect
   const height = aspect >= 1 ? SIZE / aspect : SIZE
+  const stale = sceneChanged || Math.abs(metricScaleFactor - (data.metricScaleFactor || 1)) > 1e-5
+  const route = stale ? undefined : data.route
+  const confidence = route?.confidence
+  const advice = confidence && routeAdvice(confidence)
+  const warning = route && advice?.distance !== undefined && pointAtDistance(route.points, advice.distance)
+  const routePoints = route?.points.map(([x, z]) => [
+    (x - data.origin[0]) / data.cellSize, (z - data.origin[1]) / data.cellSize,
+  ])
+  const goal = routePoints?.at(-1)
 
   return (
     /* Bottom edge, but clear of both corners, because both are taken.
@@ -153,6 +165,27 @@ export function Minimap({
        sidebar's 272px right edge is the only position that depends on nothing
        but a width that is already fixed. */
     <div className={`${chrome.enter} pointer-events-none fixed bottom-16 left-[18rem] z-30 hidden md:block`}>
+      {ready && data.route && (
+        <div className="mb-1 w-fit rounded bg-black/70 px-2 py-1 font-mono text-[10px] text-white">
+          {route ? `Initial route · ${route.length.toFixed(1)} m` : 'Scene changed · Map out of date'}
+        </div>
+      )}
+      {ready && confidence && advice && (
+        <details key={data.url} className={`${chrome.panel} pointer-events-auto mb-1 w-fit max-w-56 px-2 py-1 text-[11px] leading-4 text-white`}>
+          <summary className={`cursor-pointer font-medium ${confidence.level === 'review' ? 'text-amber-300' : 'text-sky-200'}`}>
+            {confidence.level === 'review' ? 'Review route' : confidence.level === 'limited' ? 'Limited evidence' : 'No flags'}
+          </summary>
+          <p className="mt-1 border-t border-white/15 pt-1.5">
+            {advice.distance !== undefined && <strong className="text-amber-300">At {advice.distance.toFixed(1)} m · </strong>}
+            {advice.message}
+          </p>
+          <p className="my-1 text-white/85">
+            {Math.round(confidence.coverage * 100)}% seen in 2+ photos
+            <br />Minimum margin {Math.round(confidence.marginM * 100)} cm
+          </p>
+          <p className="text-white/65">Photo estimate only. Verify against the real room.</p>
+        </details>
+      )}
       <div
         className={`${chrome.bar} relative overflow-hidden p-1.5`}
         style={{ width: width + 12, height: height + 12, visibility: ready ? 'visible' : 'hidden' }}
@@ -164,6 +197,19 @@ export function Minimap({
             style={{ imageRendering: 'pixelated' }}
             aria-label={`Walkable area: ${data.walkableArea} square metres`}
           />
+          {routePoints && goal && (
+            <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${data.cols} ${data.rows}`} aria-hidden="true">
+              <polyline points={routePoints.join(' ')} fill="none" stroke="#112c3b" strokeWidth="2"
+                strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              {warning && (
+                <circle cx={(warning[0] - data.origin[0]) / data.cellSize} cy={(warning[1] - data.origin[1]) / data.cellSize}
+                  r={Math.max(data.cols, data.rows) * 0.045} fill="none" stroke="#ffb535" strokeWidth="2"
+                  vectorEffect="non-scaling-stroke" />
+              )}
+              <circle cx={goal[0]} cy={goal[1]} r={Math.max(data.cols, data.rows) * 0.025}
+                fill="#e5ff63" stroke="#112c3b" vectorEffect="non-scaling-stroke" />
+            </svg>
+          )}
           <div ref={markerRef} className="absolute" style={{ left: '50%', top: '50%' }}>
             <div className="h-0 w-0 border-x-[5px] border-b-[9px] border-x-transparent border-b-white drop-shadow" />
           </div>

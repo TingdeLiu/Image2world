@@ -97,12 +97,14 @@ def walkable_grid(
     cell_size: float = CELL_SIZE,
     headroom: float = CHARACTER_HEIGHT,
     floor_skirt: float = FLOOR_SKIRT,
+    ground_plane_y: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray, dict]:
     """Grid the standable surface, returning (walkable, floor_height, meta).
 
     Works in viewer space. `walkable` is a bool array indexed [row, col] over
     (z, x); `floor_height` carries the standing height per cell, NaN where
-    there is nothing to stand on.
+    there is nothing to stand on. If an auxiliary ground plane is present,
+    measure headroom from the higher of the plane and the observed floor.
     """
     sign = -1.0 if flip_y else 1.0
 
@@ -163,7 +165,10 @@ def walkable_grid(
     np.minimum.at(ceiling, (row[overhead], col[overhead]), all_points[overhead, 1])
 
     standable = ~np.isnan(floor_height)
-    clearance = ceiling - np.where(standable, floor_height, 0.0)
+    base = np.where(standable, floor_height, 0.0)
+    if ground_plane_y is not None:
+        base = np.maximum(base, ground_plane_y)
+    clearance = ceiling - base
     walkable = standable & (clearance >= headroom)
 
     meta = {

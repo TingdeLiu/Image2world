@@ -1,6 +1,6 @@
 # GAE 架构与 Image2World 可借鉴项
 
-评估日期：2026-10-25。依据本地 `D:/Github/GAE-GeometricAutoEncoder` 源码、Image2World 当前实现，以及作者论文、官方模型卡和许可证。此次为静态分析，没有运行 GAE 推理、测量显存或验证生成质量。
+评估日期为 2026-10-25。依据 GAE-GeometricAutoEncoder 源码、Image2World 当时的实现，以及作者论文、官方模型卡和许可证。此次为静态分析，没有运行 GAE 推理、测量显存或验证生成质量。
 
 ## 1. 判断
 

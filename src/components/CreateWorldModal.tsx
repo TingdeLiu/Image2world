@@ -14,7 +14,8 @@ import {
 } from '@phosphor-icons/react'
 import { useRouter } from 'next/navigation'
 import { AppButton } from './AppButton'
-import { MARBLE_KEYS_URL, REPO_URL } from '../utils/links'
+import { ATLAS_KEYS_URL, REPO_URL } from '../utils/links'
+import { MAX_PHOTOS, MAX_PROMPT, validatePhotos, type PhotoBackend } from '../utils/photoGeneration'
 import { APP_REQUEST_HEADERS } from '../utils/sameOrigin'
 import { summarizeAppearanceQuality } from '../utils/reconstructionQuality'
 
@@ -59,9 +60,7 @@ const GENERATION_STAGE_ORDER: GenerationStage[] = [
   'finalizing',
 ]
 
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 const MAX_VIDEO_BYTES = 5 * 1024 * 1024 * 1024
-const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const ACCEPTED_VIDEO_TYPES = new Set([
   'video/mp4',
   'video/quicktime',
@@ -80,15 +79,6 @@ function isVideoFile(file: File) {
   return ACCEPTED_VIDEO_TYPES.has(file.type) || file.type.startsWith('video/') || VIDEO_EXTENSIONS.has(extension)
 }
 
-function validateSource(file: File) {
-  if (isVideoFile(file)) {
-    if (file.size > MAX_VIDEO_BYTES) return 'Video must be smaller than 5 GB.'
-    return ''
-  }
-  if (!ACCEPTED_IMAGE_TYPES.has(file.type)) return 'Choose a PNG, JPG, WEBP, MP4, MOV, MKV, or WEBM file.'
-  if (file.size > MAX_IMAGE_BYTES) return 'Image must be smaller than 10 MB.'
-  return ''
-}
 
 async function responseErrorMessage(response: Response) {
   const contentType = response.headers.get('content-type') || ''
@@ -201,11 +191,6 @@ function friendlyFileName(file: File) {
     .join(' ')
 }
 
-// The key is the user's own and stays on their machine: it is kept in
-// localStorage and attached per request, never persisted server-side.
-// Storage key keeps the old "imageworld" spelling on purpose: renaming it would
-// silently drop the API key users already saved. Display names use Image2World.
-const MARBLE_KEY_STORAGE = 'imageworld:marble-api-key'
 const VIDEO_JOB_STORAGE = 'imageworld:active-video-job'
 
 function rememberVideoJob(id: string | null) {
@@ -214,29 +199,16 @@ function rememberVideoJob(id: string | null) {
     else window.localStorage.removeItem(VIDEO_JOB_STORAGE)
   } catch { /* Reattaching is optional when browser storage is unavailable. */ }
 }
-// The public demo serves a prebuilt world and has neither a GPU backend nor a
-// function timeout long enough for Marble, which takes about eight minutes
-// against a 60-300 s serverless ceiling. Offering the form there would let a
-// visitor spend ~$1.20 of their own credits on a request that cannot finish, so
-// the deployment explains itself instead of failing.
 const DEMO_MODE = process.env.NEXT_PUBLIC_IMAGEWORLD_DEMO_MODE === 'true'
 
-function readStoredMarbleKey() {
-  if (typeof window === 'undefined') return ''
-  try {
-    return window.localStorage.getItem(MARBLE_KEY_STORAGE) ?? ''
-  } catch {
-    return ''
-  }
-}
-
-function storeMarbleKey(key: string) {
-  try {
-    if (key) window.localStorage.setItem(MARBLE_KEY_STORAGE, key)
-    else window.localStorage.removeItem(MARBLE_KEY_STORAGE)
-  } catch {
-    // Private browsing or a blocked origin -- the key simply won't persist.
-  }
+function PhotoPreview({ file }: { file: File }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    const next = URL.createObjectURL(file)
+    setUrl(next)
+    return () => URL.revokeObjectURL(next)
+  }, [file])
+  return url ? <NextImage src={url} alt={file.name} fill unoptimized className="object-cover" /> : null
 }
 
 interface Props {
@@ -248,8 +220,12 @@ interface Props {
 export function CreateWorldModal({ open, onClose }: Props) {
   const router = useRouter()
   const [worldName, setWorldName] = useState('')
-  const [marbleKey, setMarbleKey] = useState('')
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [provider, setProvider] = useState<PhotoBackend>('sharp')
+  const [atlasKey, setAtlasKey] = useState('')
+  const [prompt, setPrompt] = useState('')
+  const [refine, setRefine] = useState(false)
+  const [files, setFiles] = useState<File[]>([])
+  const selectedFile = files[0]
   const [dragActive, setDragActive] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [generationProgress, setGenerationProgress] = useState<GenerationUiProgress>(INITIAL_GENERATION_PROGRESS)
@@ -259,7 +235,7 @@ export function CreateWorldModal({ open, onClose }: Props) {
   const [backendMessage, setBackendMessage] = useState('')
   const [selectedFileUrl, setSelectedFileUrl] = useState('')
   const [videoQuality, setVideoQuality] = useState<VideoQuality>('standard')
-  const [cameraHeight, setCameraHeight] = useState(1.6)
+  const [cameraHeight, setCameraHeight] = useState('1.6')
   const [previewFirst, setPreviewFirst] = useState(true)
   const [previewJob, setPreviewJob] = useState<ReconstructionJob | null>(null)
   const generationAbortRef = useRef<AbortController | null>(null)
@@ -269,23 +245,25 @@ export function CreateWorldModal({ open, onClose }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const modalTitleId = useId()
 
-  // The key is deliberately left out of the reset: it is a setting, not part of
-  // the form the user refills for each world.
   const resetCreateForm = useCallback(() => {
-    setSelectedFile(null)
+    setFiles([])
+    setProvider('sharp')
+    setAtlasKey('')
+    setPrompt('')
+    setRefine(false)
     setWorldName('')
     setGenerationError('')
     setGenerationProgress(INITIAL_GENERATION_PROGRESS)
     setFileError('')
     setVideoQuality('standard')
-    setCameraHeight(1.6)
+    setCameraHeight('1.6')
     setPreviewFirst(true)
     setPreviewJob(null)
     activeVideoJobRef.current = null
   }, [])
 
   const selectedVideo = selectedFile ? isVideoFile(selectedFile) : false
-  const usingMarble = marbleKey.trim().length > 0 && !selectedVideo
+  const usingAtlas = provider === 'atlas' && !selectedVideo
 
   const closeCreateModal = useCallback(() => {
     if (generating) return
@@ -361,14 +339,14 @@ export function CreateWorldModal({ open, onClose }: Props) {
   }, [watchGenerationJob])
 
   useEffect(() => {
-    if (!selectedFile) {
+    if (!selectedFile || !selectedVideo) {
       setSelectedFileUrl('')
       return
     }
     const url = URL.createObjectURL(selectedFile)
     setSelectedFileUrl(url)
     return () => URL.revokeObjectURL(url)
-  }, [selectedFile])
+  }, [selectedFile, selectedVideo])
 
   useEffect(() => {
     if (!open) return
@@ -417,7 +395,6 @@ export function CreateWorldModal({ open, onClose }: Props) {
     if (!open) return
     setGenerationError('')
     if (!DEMO_MODE) {
-      setMarbleKey(readStoredMarbleKey())
       void checkBackend()
       void resumeActiveGeneration()
     }
@@ -432,16 +409,29 @@ export function CreateWorldModal({ open, onClose }: Props) {
     generationAbortRef.current?.abort()
   }, [])
 
-  const chooseSourceFile = (file: File) => {
-    const error = validateSource(file)
-    setFileError(error)
+  const chooseFiles = (selected: FileList, append = false) => {
+    if (!selected.length) return
+    const next = [...(append ? files : []), ...Array.from(selected)]
+    const video = next.some(isVideoFile)
+    const error = video
+      ? next.length !== 1 ? 'Choose photos or one video, not both.'
+        : next[0].size > MAX_VIDEO_BYTES ? 'Video must be smaller than 5 GB.' : ''
+      : validatePhotos(next)?.message
     setGenerationError('')
+    setFileError(error ?? '')
     if (error) {
-      setSelectedFile(null)
+      if (!append) setFiles([])
       return
     }
-    setSelectedFile(file)
-    if (!worldName) setWorldName(friendlyFileName(file))
+    setFiles(next)
+    if (next.length > 1) setProvider('atlas')
+    if (video) {
+      setProvider('sharp')
+      setAtlasKey('')
+      setPrompt('')
+      setRefine(false)
+    }
+    if (!worldName) setWorldName(friendlyFileName(next[0]).slice(0, 80))
   }
 
   const followVideoReconstruction = useCallback(async (
@@ -562,20 +552,14 @@ export function CreateWorldModal({ open, onClose }: Props) {
 
   const handleCreateWorld = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedFile || !worldName.trim()) return
+    if (!selectedFile || fileError || !worldName.trim()) return
 
     setGenerationError('')
-    // Marble runs entirely in the cloud, so the local GPU backend is only
-    // required when no key is supplied.
-    if (!usingMarble) {
-      const backendReady = backendStatus === 'ready' || await checkBackend()
-      if (!backendReady) {
-        setGenerationError('Start the local AI backend, or add a Marble API key to generate in the cloud.')
-        return
-      }
+    if (generatingRef.current || (usingAtlas && !atlasKey.trim())) return
+    if (!usingAtlas && backendStatus !== 'ready') {
+      setGenerationError('Start the local AI backend or choose Atlas for photos.')
+      return
     }
-
-    storeMarbleKey(marbleKey.trim())
     generatingRef.current = true
     setGenerating(true)
     setGenerationProgress({
@@ -584,8 +568,8 @@ export function CreateWorldModal({ open, onClose }: Props) {
       message: selectedVideo ? 'Uploading source video' : 'Uploading source image',
       detail: selectedVideo
         ? 'Streaming the video to the persistent local reconstruction queue'
-        : usingMarble
-        ? 'Sending the photo to World Labs Marble'
+        : usingAtlas
+        ? 'Checking photos before uploading them to World Labs Atlas'
         : 'Opening a live connection to the local pipeline',
     })
     const generationController = new AbortController()
@@ -601,9 +585,15 @@ export function CreateWorldModal({ open, onClose }: Props) {
         )
       } else {
         const formData = new FormData()
-        formData.append('file', selectedFile)
+        for (const file of files) formData.append('file', file)
         formData.append('name', worldName)
-        if (usingMarble) formData.append('marbleApiKey', marbleKey.trim())
+        formData.append('provider', provider)
+        if (usingAtlas) {
+          formData.append('atlasApiKey', atlasKey.trim())
+          formData.append('prompt', prompt.trim())
+          formData.append('cameraHeight', String(cameraHeight))
+          formData.append('quality', refine ? 'refined' : 'draft')
+        }
 
         // Only the upload is tied to this request; the generation it starts
         // outlives it, so the abort signal stops here and cancellation goes
@@ -696,13 +686,14 @@ export function CreateWorldModal({ open, onClose }: Props) {
     e.stopPropagation()
     setDragActive(false)
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      chooseSourceFile(e.dataTransfer.files[0])
+      chooseFiles(e.dataTransfer.files)
     }
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      chooseSourceFile(e.target.files[0])
+      chooseFiles(e.target.files)
+      e.target.value = ''
     }
   }
 
@@ -734,7 +725,7 @@ export function CreateWorldModal({ open, onClose }: Props) {
             <span>{DEMO_MODE ? 'Generate Your Own' : 'Create New World'}</span>
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-white/45">
-            Turn an image or a walkthrough video into a navigable Gaussian world.
+            Build a navigable scene from photos or a walkthrough video.
           </p>
         </div>
 
@@ -758,9 +749,8 @@ export function CreateWorldModal({ open, onClose }: Props) {
                 </p>
                 <p>
                   <span className="font-semibold text-white/80">Or in the cloud.</span>{' '}
-                  Add your own Marble API key to get a world that is closed on
-                  every side, like the one you are standing in. Billed to your key,
-                  roughly $1.20 each.
+                  Use an Atlas Developer API key with overlapping photos and
+                  an optional scene description. Atlas bills your project.
                 </p>
               </div>
             </div>
@@ -881,14 +871,30 @@ export function CreateWorldModal({ open, onClose }: Props) {
           </div>
         ) : (
           <form onSubmit={handleCreateWorld} className="flex flex-col gap-4">
-            {usingMarble ? (
+            {!selectedVideo && (
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-white/5 p-1" role="group" aria-label="Photo pipeline">
+                {(['sharp', 'atlas'] as const).map(value => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={value === 'sharp' && files.length > 1}
+                    aria-pressed={provider === value}
+                    onClick={() => { setProvider(value); if (value === 'sharp') setAtlasKey('') }}
+                    className={`rounded-md px-2 py-2 text-xs font-medium disabled:opacity-40 ${provider === value ? 'bg-[#e5ff63] text-black' : 'text-white/70 hover:bg-white/10'}`}
+                  >
+                    {value === 'sharp' ? 'Local · SHARP' : 'Cloud · Atlas'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {usingAtlas ? (
               <div
                 className="flex items-start gap-2 rounded-lg border border-sky-400/25 bg-sky-400/5 px-3 py-2 text-xs leading-relaxed text-sky-100/80"
                 role="status"
               >
                 <GlobeHemisphereWestIcon size={16} className="mt-0.5 flex-shrink-0" weight="fill" />
                 <span className="min-w-0 flex-1">
-                  Generating with World Labs Marble — a complete, enclosed world. Billed to your own key.
+                  Atlas uses paid credits. Photos and the description go to World Labs. A local CPU check verifies a route before publication.
                 </span>
               </div>
             ) : (
@@ -948,43 +954,8 @@ export function CreateWorldModal({ open, onClose }: Props) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <label htmlFor="marble-key" className="text-xs font-mono font-semibold text-white/60 uppercase tracking-wider">
-                  Marble API Key <span className="text-white/30 normal-case">(optional)</span>
-                </label>
-                <a
-                  href={MARBLE_KEYS_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex flex-shrink-0 items-center gap-1 rounded border border-sky-400/30 bg-sky-400/[0.07] px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-sky-200/90 transition hover:border-sky-300/50 hover:bg-sky-400/15 hover:text-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
-                >
-                  Get a key
-                  <ArrowSquareOut size={11} weight="bold" aria-hidden />
-                </a>
-              </div>
-              <input
-                id="marble-key"
-                type="password"
-                disabled={selectedVideo}
-                autoComplete="off"
-                spellCheck={false}
-                value={marbleKey}
-                onChange={(e) => setMarbleKey(e.target.value)}
-                placeholder="Leave empty to use the local GPU pipeline"
-                className="bg-zinc-900 border border-white/10 focus:border-white/30 rounded px-3 py-2 text-white placeholder-white/20 font-mono text-sm outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-              />
-              <span className="text-[10px] font-mono leading-relaxed text-white/40">
-                {selectedVideo
-                  ? 'Walkthrough videos always use the local COLMAP + Nerfstudio Splatfacto pipeline.'
-                  : usingMarble
-                  ? 'Stored in this browser only. Marble builds a fully enclosed world you can walk around in — billed to your account (~1500 credits per world).'
-                  : 'Without a key, generation runs on your local GPU: free and fast, but only reconstructs what the camera saw, so the space is open behind you.'}
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
               <span className="text-xs font-mono font-semibold text-white/60 uppercase tracking-wider">
-                Source Image or Video
+                Photos or walkthrough video
               </span>
               <div
                 onDragEnter={handleDrag}
@@ -1001,7 +972,7 @@ export function CreateWorldModal({ open, onClose }: Props) {
                 role="button"
                 tabIndex={0}
                 aria-label={selectedFile ? `Change source media, currently ${selectedFile.name}` : 'Choose source image or video'}
-                className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2 min-h-[140px] ${
+                className={`border-2 border-dashed rounded-lg text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2 ${selectedFile && !selectedVideo ? 'p-2' : 'min-h-[140px] p-6'} ${
                   dragActive
                     ? 'border-white bg-white/5'
                     : selectedFile
@@ -1012,59 +983,125 @@ export function CreateWorldModal({ open, onClose }: Props) {
                 <input
                   id="file-upload"
                   type="file"
+                  multiple
                   accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/x-matroska,video/webm,video/x-msvideo,video/x-m4v,.mkv,.m4v"
                   className="hidden"
                   onChange={handleFileChange}
                 />
                 {selectedFile ? (
                   <div className="flex flex-col items-center gap-1.5 w-full">
-                    <div className="relative w-16 h-16 rounded overflow-hidden border border-white/10 bg-zinc-900 flex items-center justify-center">
-                      {selectedVideo ? (
-                        <video
-                          src={selectedFileUrl}
-                          muted
-                          playsInline
-                          preload="metadata"
-                          aria-label="Video preview"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <NextImage
-                          src={selectedFileUrl}
-                          alt="Preview"
-                          fill
-                          sizes="64px"
-                          unoptimized
-                          className="object-cover"
-                        />
-                      )}
-                    </div>
+                    {selectedVideo && selectedFileUrl && (
+                      <video
+                        src={selectedFileUrl}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        aria-label="Video preview"
+                        className="h-16 w-16 rounded object-cover"
+                      />
+                    )}
                     <span className="text-xs font-mono text-white/70 truncate max-w-[240px]">
-                      {selectedFile.name}
+                      {files.length > 1 ? `${files.length} photos selected` : selectedFile.name}
                     </span>
                     <span className="text-[10px] font-mono text-white/40">
-                      Click or drag to change
+                      Click or drop to replace
                     </span>
                   </div>
                 ) : (
                   <>
                     <UploadSimple size={24} className="text-white/45" />
                     <span className="text-xs font-mono text-white/60">
-                      Drag & drop an image or walkthrough video
+                      Drop 1–8 photos or one walkthrough video
                     </span>
                     <span className="text-[10px] font-mono text-white/30">
-                      Images up to 10 MB · Videos up to 5 GB
+                      10 MB per photo · 48 MB total · 5 GB per video
                     </span>
                   </>
                 )}
               </div>
               {fileError && <span className="text-[10px] font-mono text-red-300/80" role="alert">{fileError}</span>}
               {selectedFile && !selectedVideo && (
-                <span className="font-mono text-[10px] leading-relaxed text-amber-200/60">
-                  For navigation training, use a walkthrough video with connected camera motion. A single image can make a visual preview, but cannot expose unseen space reliably.
+                <div className="mt-1 grid grid-cols-4 gap-2">
+                  {files.map((file, i) => (
+                    <div className="relative aspect-square overflow-hidden rounded-md border border-white/10" key={i}>
+                      <PhotoPreview file={file} />
+                      <button type="button" className="absolute inset-x-0 bottom-0 bg-black/70 py-1 text-[10px] text-white"
+                        aria-label={i ? `Use photo ${i + 1} first` : 'First photo'} disabled={!i}
+                        onClick={() => setFiles([file, ...files.filter((_, n) => n !== i)])}>
+                        {i ? 'Make first' : 'First'}
+                      </button>
+                      <button type="button" className="absolute right-0 top-0 rounded-bl bg-black/70 p-1.5 text-white"
+                        aria-label={`Remove photo ${i + 1}`}
+                        onClick={() => { setFiles(files.filter((_, n) => n !== i)); setFileError('') }}>
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                  {files.length < MAX_PHOTOS && (
+                    <label className="relative flex aspect-square cursor-pointer items-center justify-center rounded-md border border-dashed border-white/25 text-xs text-white/70 focus-within:ring-2">
+                      + Add
+                      <input type="file" multiple accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Add photos"
+                        onChange={event => {
+                          if (event.target.files) chooseFiles(event.target.files, true)
+                          event.target.value = ''
+                        }} />
+                    </label>
+                  )}
+                </div>
+              )}
+              {!selectedVideo && (
+                <span className="text-[11px] leading-relaxed text-white/60">
+                  {usingAtlas
+                    ? 'Use overlapping views of one space. Start with a level photo. Keep the floor visible and capture narrow exits from both sides.'
+                    : 'Local SHARP uses one photo. Selecting multiple photos switches to Atlas and requires your key.'}
                 </span>
               )}
             </div>
+
+            {usingAtlas && (
+              <div className="flex flex-col gap-3 text-xs text-white/75">
+                <label className="flex flex-col gap-1.5" htmlFor="atlas-prompt">
+                  Scene description (optional)
+                  <textarea id="atlas-prompt" value={prompt} maxLength={MAX_PROMPT} rows={2}
+                    placeholder="A sunlit office with oak floors and a wide central aisle"
+                    onChange={e => setPrompt(e.target.value)}
+                    className="resize-y rounded-md border border-white/15 bg-black/30 p-2 text-white placeholder:text-white/35" />
+                </label>
+                <span className="text-[11px] text-white/60">
+                  {files.length > 1 && !prompt.trim()
+                    ? 'Using only your photos as input views. A description adds seven generated views.'
+                    : 'Atlas will add seven generated views. Unseen passages may be invented.'}
+                </span>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1.5">First camera height (m)
+                    <input type="number" min={0.5} max={3} step={0.01} required value={cameraHeight}
+                      onChange={e => setCameraHeight(e.target.value)}
+                      className="rounded-md border border-white/15 bg-black/30 p-2 text-white" />
+                  </label>
+                  <label className="flex flex-col gap-1.5">Splat quality
+                    <select className="rounded-md border border-white/15 bg-zinc-950 p-2 text-white"
+                      value={refine ? 'refined' : 'draft'} onChange={e => setRefine(e.target.value === 'refined')}>
+                      <option value="draft">Draft</option>
+                      <option value="refined">Refined · higher cost</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="flex items-center justify-between">
+                  <label htmlFor="atlas-key">Atlas API key</label>
+                  <a href={ATLAS_KEYS_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#e5ff63]">
+                    Get a project key <ArrowSquareOut size={12} />
+                  </a>
+                </div>
+                <input id="atlas-key" type="password" autoComplete="off" spellCheck={false} required
+                  value={atlasKey} onChange={e => setAtlasKey(e.target.value)} placeholder="Atlas Developer API key"
+                  className="rounded-md border border-white/15 bg-black/30 p-2 text-white placeholder:text-white/35" />
+                <span className="text-[11px] leading-relaxed text-white/60">
+                  The key goes through this server for this job only. Photos and the description are saved with the world.
+                  {' '}<a className="underline" target="_blank" rel="noopener noreferrer" href="https://docs.atlas.worldlabs.ai/billing">Check pricing</a>
+                  {' '}before starting. Cancellation may still incur charges.
+                </span>
+              </div>
+            )}
 
             {selectedVideo && (
               <div className="grid grid-cols-1 gap-3 rounded-lg border border-white/10 bg-white/[0.025] p-3 sm:grid-cols-[1fr_8rem]">
@@ -1121,7 +1158,7 @@ export function CreateWorldModal({ open, onClose }: Props) {
                       max={3}
                       step={0.05}
                       value={cameraHeight}
-                      onChange={(event) => setCameraHeight(Number(event.target.value))}
+                      onChange={(event) => setCameraHeight(event.target.value)}
                       className="min-w-0 flex-1 bg-transparent py-1.5 text-right text-xs text-white outline-none"
                     />
                     <span className="ml-1 text-white/30">m</span>
@@ -1140,10 +1177,10 @@ export function CreateWorldModal({ open, onClose }: Props) {
               </AppButton>
               <AppButton
                 type="submit"
-                disabled={!selectedFile || !worldName.trim() || (!usingMarble && backendStatus !== 'ready')}
+                disabled={!selectedFile || !!fileError || !worldName.trim() || (usingAtlas ? !atlasKey.trim() : backendStatus !== 'ready')}
                 className="bg-white text-black font-semibold hover:bg-white/90 disabled:opacity-40 disabled:hover:bg-white rounded px-4 py-2 font-mono text-xs h-9 flex items-center justify-center"
               >
-                Generate World
+                {usingAtlas ? 'Generate with Atlas · Paid' : 'Generate World'}
               </AppButton>
             </div>
           </form>

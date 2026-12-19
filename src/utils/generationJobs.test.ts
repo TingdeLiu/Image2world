@@ -38,7 +38,7 @@ const {
 after(() => fs.rmSync(JOB_ROOT, { recursive: true, force: true }))
 
 /** A job the registry believes this process is running. */
-function startedJob(name: string, backend: 'marble' | 'sharp' = 'sharp') {
+function startedJob(name: string, backend: 'atlas' | 'sharp' = 'sharp') {
   const job = createJob(name, backend)
   trackJob(job.id)
   return job
@@ -47,18 +47,18 @@ function startedJob(name: string, backend: 'marble' | 'sharp' = 'sharp') {
 describe('createJob', () => {
   it('starts running, with a distinct id', () => {
     const first = startedJob('Kitchen')
-    const second = startedJob('Studio', 'marble')
+    const second = startedJob('Studio', 'atlas')
 
     assert.equal(first.status, 'running')
     assert.equal(first.name, 'Kitchen')
-    assert.equal(second.backend, 'marble')
+    assert.equal(second.backend, 'atlas')
     assert.notEqual(first.id, second.id)
   })
 
-  it('never records the Marble key, only which backend ran', () => {
-    const job = startedJob('Loft', 'marble')
+  it('never records the Atlas key, only which backend ran', () => {
+    const job = startedJob('Loft', 'atlas')
     const raw = fs.readFileSync(path.join(JOB_ROOT, job.id, 'job.json'), 'utf8')
-    assert.equal(JSON.parse(raw).backend, 'marble')
+    assert.equal(JSON.parse(raw).backend, 'atlas')
     assert.equal(/key/i.test(raw), false, `job file mentions a key: ${raw}`)
   })
 })

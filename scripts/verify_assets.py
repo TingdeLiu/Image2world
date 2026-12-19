@@ -34,12 +34,16 @@ def verify_assets(base_url: str) -> None:
                 response = request.get(url)
                 assert response.status == 200, f"New world file returned HTTP {response.status}"
                 assert response.body() == payload
-                assert int(response.headers["content-length"]) == len(payload)
                 head = request.head(url)
                 assert head.status == 200 and head.body() == b""
-                assert int(head.headers["content-length"]) == len(payload)
+                for result in (head, response):
+                    assert int(result.headers["x-asset-size"]) == len(payload)
+                    if "content-length" in result.headers:
+                        assert int(result.headers["content-length"]) == len(payload)
+                    assert result.headers["accept-ranges"] == "bytes"
                 ranged = request.get(url, headers={"Range": "bytes=3-8"})
                 assert ranged.status == 206 and ranged.body() == payload[3:9]
+                assert int(ranged.headers["x-asset-size"]) == len(payload)
                 assert ranged.headers["content-range"] == f"bytes 3-8/{len(payload)}"
                 suffix = request.get(url, headers={"Range": "bytes=-4"})
                 assert suffix.status == 206 and suffix.body() == payload[-4:]

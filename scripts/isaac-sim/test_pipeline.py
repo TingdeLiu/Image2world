@@ -32,7 +32,7 @@ import pipeline  # noqa: E402
 
 
 @pytest.mark.parametrize("windows, wsl", [
-    ("D:/Tyndall Labs/image2world/a.yaml", "/mnt/d/Tyndall Labs/image2world/a.yaml"),
+    ("D:/Example Folder/image2world/a.yaml", "/mnt/d/Example Folder/image2world/a.yaml"),
     ("C:/x/y.sh", "/mnt/c/x/y.sh"),
 ])
 def test_a_drive_letter_becomes_a_mount_point(windows, wsl):

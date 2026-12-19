@@ -88,6 +88,8 @@ export interface WorldWalkable {
   origin: [number, number]
   standableArea: number
   walkableArea: number
+  /** Initial mesh-only A* path at the map's original metric scale. */
+  route?: { points: [number, number][]; length: number; confidence?: import('../utils/routeConfidence').RouteConfidence }
   /**
    * The world's metric scale at the moment the grid was measured.
    *

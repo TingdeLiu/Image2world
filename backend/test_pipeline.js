@@ -3,7 +3,7 @@ const path = require('path');
 
 async function test() {
   console.log("=== Starting Next.js Orchestration Pipeline E2E Test ===");
-  const imagePath = 'D:\\Tyndall Labs\\imageworld\\public\\worlds\\home-room\\source\\0-home.jpg';
+  const imagePath = path.resolve(__dirname, '../public/worlds/demo-office/source/0-source.png');
   
   if (!fs.existsSync(imagePath)) {
     console.error("[FAIL] Test image not found at: " + imagePath);
@@ -12,10 +12,10 @@ async function test() {
 
   console.log("Loading test image...");
   const fileBuffer = fs.readFileSync(imagePath);
-  const fileBlob = new Blob([fileBuffer], { type: 'image/jpeg' });
+  const fileBlob = new Blob([fileBuffer], { type: 'image/webp' });
 
   const formData = new FormData();
-  formData.append('file', fileBlob, '0-home.jpg');
+  formData.append('file', fileBlob, 'demo-office.webp');
   formData.append('name', 'Test E2E World');
 
   console.log("Sending POST request to http://localhost:3000/api/generate (this could take up to a minute)...");

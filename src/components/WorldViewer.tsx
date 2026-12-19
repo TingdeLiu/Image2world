@@ -429,7 +429,8 @@ export function WorldViewer({
       )}
       {/* Left of the source-image panel, which sits in the same corner. */}
       {uiVisible && !editing && walkable && (
-        <Minimap data={walkable} poseRef={minimapPose} metricScaleFactor={activeMetricScaleFactor} />
+        <Minimap data={walkable} poseRef={minimapPose} metricScaleFactor={activeMetricScaleFactor}
+          sceneChanged={objectPlacements.length > 0 || Math.abs(activeGroundPlaneOffset - defaultGroundPlaneOffset) > 1e-4} />
       )}
       {uiVisible && (
         <SourceImageControls

@@ -1,14 +1,14 @@
 import sys
-import os
+from pathlib import Path
 import requests
 
 SERVER_URL = "http://localhost:8000"
-TEST_IMAGE_PATH = r"D:\Tyndall Labs\imageworld\public\worlds\home-room\source\0-home.jpg"
+TEST_IMAGE_PATH = Path(__file__).resolve().parents[1] / "public/worlds/demo-office/source/0-source.png"
 
 def main():
     print("=== ImageWorld Backend Live Test Client ===")
     
-    if not os.path.exists(TEST_IMAGE_PATH):
+    if not TEST_IMAGE_PATH.is_file():
         print(f"[FAIL] Test image not found at: {TEST_IMAGE_PATH}")
         sys.exit(1)
         
@@ -19,7 +19,7 @@ def main():
     print("\n[1/3] Testing SAM 2 Segmentation (/api/segment)...")
     try:
         with open(TEST_IMAGE_PATH, "rb") as f:
-            files = {"file": f}
+            files = {"file": ("demo-office.webp", f, "image/webp")}
             response = session.post(f"{SERVER_URL}/api/segment", files=files, timeout=60)
             
         if response.status_code == 200:
@@ -38,7 +38,7 @@ def main():
     print("\n[2/3] Testing TripoSR 3D Generation (/api/image-to-3d)...")
     try:
         with open(TEST_IMAGE_PATH, "rb") as f:
-            files = {"file": f}
+            files = {"file": ("demo-office.webp", f, "image/webp")}
             response = session.post(f"{SERVER_URL}/api/image-to-3d", files=files, timeout=90)
             
         if response.status_code == 200:

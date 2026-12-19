@@ -18,6 +18,8 @@ const eslintConfig = [
     // test); it is not part of the Next.js app and should not be linted here.
     ignores: [
       ".next/**",
+      ".artifacts/**",
+      ".private-worlds/**",
       "**/.pytest_cache/**",
       "**/.pytest-*/**",
       "out/**",

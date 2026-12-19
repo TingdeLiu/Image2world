@@ -11,11 +11,17 @@ from playwright.sync_api import sync_playwright
 def verify_api(base_url: str) -> None:
     headers = {"x-imageworld-app": "1"}
     upload = {"name": "field.txt", "mimeType": "text/plain", "buffer": b"unexpected file field"}
+    photo = {"name": "test.png", "mimeType": "image/png", "buffer": b"invalid"}
     cases = [
         ("POST", "/api/generate", {"multipart": {"name": upload}}, 400),
         ("POST", "/api/generate", {"multipart": {"name": "Test", "marbleApiKey": upload}}, 400),
         ("POST", "/api/generate", {"multipart": {"name": "Test"}}, 400),
         ("POST", "/api/generate", {"multipart": {"name": "Test", "file": upload}}, 415),
+        ("POST", "/api/generate", {"multipart": {"name": "Test", "file": photo, "prompt": "aisle"}}, 400),
+        ("POST", "/api/generate", {"multipart": {"name": "Test", "file": photo, "provider": "atlas"}}, 400),
+        ("POST", "/api/generate", {"multipart": {"name": "Test", "file": photo, "provider": "atlas",
+                                               "atlasApiKey": "fake", "cameraHeight": "0"}}, 400),
+        ("GET", "/api/scene-project?slug=demo-office", {"headers": {"x-imageworld-app": ""}}, 403),
     ]
     for job_id in ["missing", "ABCDEF123456", "123", "000000000000"]:
         for method in ["GET", "DELETE"]:

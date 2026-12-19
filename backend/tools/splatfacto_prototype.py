@@ -40,7 +40,17 @@ except ImportError:  # CLI entrypoint
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO_ROOT / ".artifacts" / "splatfacto-prototype"
 DEFAULT_WSL_DISTRO = "Ubuntu-22.04"
-DEFAULT_WSL_VENV = "/home/tingde/.venvs/image2world-splatfacto"
+
+
+def default_wsl_venv(distro: str) -> str:
+    """Resolve the Linux user's home inside the selected distribution."""
+    home = subprocess.run(
+        ["wsl.exe", "-d", distro, "--", "printenv", "HOME"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    if not home.startswith("/") or "\n" in home:
+        raise ValueError("Cannot determine the WSL home directory. Supply --wsl-venv.")
+    return home.rstrip("/") + "/.venvs/image2world-splatfacto"
 
 
 def write_state(path: Path, state: dict[str, object]) -> None:
@@ -362,7 +372,7 @@ def main() -> int:
         help="training-time image evaluation interval; keep above iterations to avoid huge logs",
     )
     parser.add_argument("--wsl-distro", default=DEFAULT_WSL_DISTRO)
-    parser.add_argument("--wsl-venv", default=DEFAULT_WSL_VENV)
+    parser.add_argument("--wsl-venv", help="Linux virtual environment (default ~/.venvs/image2world-splatfacto)")
     parser.add_argument("--reuse-sfm", action="store_true", help="reuse <out>/sfm/scene_sfm.json")
     parser.add_argument("--reuse-training", action="store_true", help="reuse newest completed training run")
     parser.add_argument("--skip-evaluation", action="store_true", help="record evaluation as unavailable instead of measuring held-out views")
@@ -459,6 +469,7 @@ def main() -> int:
         state.update({"stage": "training", "progress": 32})
         write_state(state_path, state)
 
+        args.wsl_venv = args.wsl_venv or default_wsl_venv(args.wsl_distro)
         ns_train = f"{args.wsl_venv}/bin/ns-train"
         ns_export = f"{args.wsl_venv}/bin/ns-export"
         cuda_environment = [

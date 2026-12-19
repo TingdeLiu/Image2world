@@ -4,7 +4,7 @@
  * "Open world folder" and "open a terminal here" spawn processes on whichever
  * machine runs the server. On a laptop that is the point; on a deployed
  * instance it hands every visitor a way to launch processes on the host. The
- * BYOK path made that a real scenario -- with a Marble key, generation needs no
+ * BYOK path made that a real scenario -- with an Atlas key, generation needs no
  * local GPU, so the app is deployable.
  *
  * Enabled in development, off in production unless the operator opts back in

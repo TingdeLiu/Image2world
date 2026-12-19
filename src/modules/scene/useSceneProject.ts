@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { WorldSceneProject } from '../../types/world'
+import { APP_REQUEST_HEADERS } from '../../utils/sameOrigin'
 
 export function useSceneProject(slug: string, refreshKey: string, bundledSceneProject?: WorldSceneProject) {
   const [sceneProject, setSceneProject] = useState<WorldSceneProject | undefined>(
@@ -23,7 +24,7 @@ export function useSceneProject(slug: string, refreshKey: string, bundledScenePr
     setSceneProject(undefined)
     setBroken(false)
 
-    fetch(`/api/scene-project?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
+    fetch(`/api/scene-project?slug=${encodeURIComponent(slug)}`, { cache: 'no-store', headers: APP_REQUEST_HEADERS })
       .then(async (response) => {
         if (response.ok) return response.json() as Promise<WorldSceneProject>
         if (response.status === 404) return undefined

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     default: 'Image2World — Step Inside Your Image',
     template: '%s · Image2World',
   },
-  description: 'Turn one image into a navigable 3D world — a Gaussian splat with a collision mesh you can walk through, generated on your own GPU or in the cloud.',
+  description: 'Build navigable 3D worlds from photos and video with Atlas or local reconstruction. Explore Gaussian splats, collision meshes and planned routes.',
   applicationName: 'Image2World',
   keywords: [
     'image to 3D',
@@ -21,13 +21,13 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     title: 'Image2World — Step Inside Your Image',
-    description: 'Turn one image into an explorable, editable 3D world.',
+    description: 'Turn photos or a walkthrough video into a navigable 3D world.',
     siteName: 'Image2World',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Image2World — Step Inside Your Image',
-    description: 'Turn one image into an explorable, editable 3D world.',
+    description: 'Turn photos or a walkthrough video into a navigable 3D world.',
   },
 }
 

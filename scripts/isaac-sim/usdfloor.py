@@ -1,14 +1,8 @@
 """Where the floor actually is under a point, read from the collider's `floor` mesh.
 
-`navigate.py` and `walk_robot.py` both drop a robot from a fixed height above
-"the floor", and both used to take that floor from the floor part's bounding
-box minimum. That is the ground under the robot only when the floor is flat --
-marble-office's is, to 4 mm. A 70 m scanned storey is not: `example-scan`'s floor
-part spans 0.37 m, so Spot was dropped from 0.59 m above the real floor rather
-than 0.80. Its feet started inside the triangles, a zero-thickness surface
-pushes a foot whose centre is already through it further through, and the robot
-was lying on its belly 1.5 s in. Measured: the same start with the spawn taken
-from here walked 6.86 m to its goal at 3.4 cm mean off the line.
+`navigate.py` and `walk_robot.py` need the local floor under the robot.
+Using the global minimum of a sloping floor can put the feet inside the
+collision surface at spawn time.
 
 Pure USD and numpy, no physics, so it runs before the timeline plays -- which is
 when the policy robots have to be built.

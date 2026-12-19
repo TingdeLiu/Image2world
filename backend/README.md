@@ -532,7 +532,7 @@ in-app 浏览器面板隐藏时不渲染（`document.hidden = true`，canvas 无
 **用 Playwright 自带的 Chromium**：
 
 ```bash
-C:/Users/tingd/miniconda3/python.exe your_script.py   # base env 里装了 playwright
+python your_script.py   # 使用已安装 Playwright 的 Python 环境
 ```
 
 ```python

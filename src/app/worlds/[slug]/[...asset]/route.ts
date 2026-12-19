@@ -60,6 +60,9 @@ async function serveAsset(request: NextRequest, { params }: RouteContext) {
   const headers = new Headers({
     'Content-Type': CONTENT_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
     'Content-Length': String(stat.size),
+    // Patched Next 15 strips Content-Length on streamed route responses.
+    // Expose the full size even for HEAD and partial downloads.
+    'X-Asset-Size': String(stat.size),
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'private, max-age=0, must-revalidate',
     'Last-Modified': stat.mtime.toUTCString(),

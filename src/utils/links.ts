@@ -9,9 +9,4 @@
 
 export const REPO_URL = 'https://github.com/TingdeLiu/Image2world'
 
-/**
- * World Labs' API key page. The query string is their own campaign tagging, so
- * signups arriving from this app are attributable on their side.
- */
-export const MARBLE_KEYS_URL =
-  'https://platform.worldlabs.ai/api-keys?utm_source=marble_web&utm_medium=product_cta&utm_campaign=api_cta&utm_content=help_menu_api_cta'
+export const ATLAS_KEYS_URL = 'https://docs.atlas.worldlabs.ai/projects-and-api-keys'

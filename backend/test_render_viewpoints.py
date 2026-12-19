@@ -92,5 +92,5 @@ def test_a_half_turn_one_ulp_off_still_has_exact_zeros():
 
 def test_windows_paths_reach_wsl(monkeypatch):
     monkeypatch.setattr("sys.platform", "linux")
-    assert str(local_path("D:/Tyndall Labs/x.ply")).replace("\\", "/") == "/mnt/d/Tyndall Labs/x.ply"
+    assert str(local_path("D:/Example Folder/x.ply")).replace("\\", "/") == "/mnt/d/Example Folder/x.ply"
     assert str(local_path("/already/posix")).replace("\\", "/") == "/already/posix"

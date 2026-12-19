@@ -5,7 +5,7 @@
  * pages" -- that is CSRF, not identity. It stops another site from driving this
  * API inside a visitor's browser, and it does nothing whatsoever about someone
  * pointing curl at the host. Until this module existed that was the entire
- * access control: every route that occupies the GPU, spends a Marble key or
+ * access control: every route that occupies the GPU, spends an Atlas key or
  * writes into `public/worlds` was reachable by anyone who could reach the port.
  *
  * The two are complementary and both are needed. The cookie below carries
