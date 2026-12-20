@@ -15,7 +15,7 @@
 
 - [Read the route warnings](guides/ROUTE_CONFIDENCE.md) and see where a path on a generated mesh disagreed with a real scan.
 - [Check reconstruction quality](guides/RECONSTRUCTION_QUALITY.md) using held-out camera views.
-- [Review navigation benchmarks](guides/NAVIGATION_VALIDATION.md) before selecting training scenes.
+- [Review navigation benchmarks](guides/ISAAC_SIM.md#what-the-eight-worlds-score) before selecting training scenes.
 - [Run a simulated drive](guides/ISAAC_SIM.md) with the [Isaac Sim tools](../scripts/isaac-sim/README.md).
 
 ## Export and develop
@@ -23,9 +23,8 @@
 | Task | Reference |
 | --- | --- |
 | Inspect or export a scene | [OpenUSD exporter](../scripts/usd-export/README.md) · [Blender and MCP](../scripts/mcp/README.md) |
-| Understand a world directory | [Architecture and file formats](development/WORLD_FORMAT.md) · [实现说明](development/IMPLEMENTATION.md) |
+| Understand a world directory | [Architecture and file formats](development/WORLD_FORMAT.md) |
 | Run a local server | [Configuration and access](development/CONFIGURATION.md) · [Tests and API examples](development/TESTING.md) |
-| Record a walkthrough | [Capture demo footage](development/CAPTURE.md) |
 
 ## Keep personal data local
 

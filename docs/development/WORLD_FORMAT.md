@@ -58,7 +58,7 @@ Keep the `<index>-<name>.<ext>` convention for versioned assets. The
 Check `metric_scale_factor`, `flip_y` and `ground_plane_offset` in the
 manifest together with overrides such as `metricScaleFactor` and
 `groundPlaneOffset` in `scene.json`. The
-[implementation notes](IMPLEMENTATION.md) explain the transforms.
+[shared transform code](../../src/modules/collider/worldTransform.ts) defines the transforms.
 
 Back up whole world directories. Generated worlds are ignored by git, except
 for the bundled samples. Video jobs also keep checkpoints and evaluation

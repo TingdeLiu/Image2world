@@ -43,6 +43,10 @@ scan-checksums.csv
 /AGENTS.md
 /CLAUDE.md
 /docs/research/
+/docs/reports/
+/docs/development/CAPTURE.md
+/docs/development/IMPLEMENTATION.md
+/docs/guides/NAVIGATION_VALIDATION.md
 /PROJECT_REPORT.md
 /project_roadmap.md
 /architecture.md

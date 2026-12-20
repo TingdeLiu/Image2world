@@ -44,7 +44,7 @@ FastAPI 会用一个全局 GPU 锁串行化 Splatfacto 与已有 SHARP/分割等
 占可站立面积至少 40%，方便数据集筛选和导航训练追溯。
 
 这些是基础筛选条件，**不等于通过 VLN 训练验收**。完整验收还检查机器人半径下的视点数、
-连通分量、覆盖率、绕行程度及合格路线数，见 `docs/guides/NAVIGATION_VALIDATION.md`。
+连通分量、覆盖率、绕行程度及合格路线数，见 [导航检查](ISAAC_SIM.md#what-the-eight-worlds-score)。
 `trajectory_span` 与 `trajectory_length` 记录 SfM 原始单位，不能直接解释为米。
 
 ## 拍摄建议

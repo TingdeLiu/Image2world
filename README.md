@@ -39,7 +39,7 @@ SHARP reconstructs the visible surfaces, so its coverage is different.
 | [Overlapping photos + optional prompt](docs/guides/ATLAS.md) | Capture both sides of a doorway. Leave the prompt blank for observed views only. | In [four public rooms](docs/guides/ROUTE_CONFIDENCE.md#results), independent scans supported 16 of 94 candidate routes end to end. |
 | [Walkthrough video](docs/guides/VIDEO_RECONSTRUCTION.md) | Walk from a room into the hall and turn back slowly. | Check camera registration and [reconstruction quality](docs/guides/RECONSTRUCTION_QUALITY.md) before export. |
 
-[Documentation](docs/README.md) · [Blender and MCP](#blender-and-mcp) · [Atlas](#world-labs-atlas) · [Navigation validation](docs/guides/NAVIGATION_VALIDATION.md)
+[Documentation](docs/README.md) · [Blender and MCP](#blender-and-mcp) · [Atlas](#world-labs-atlas) · [Navigation validation](docs/guides/ISAAC_SIM.md#what-the-eight-worlds-score)
 
 ## Quick start
 
@@ -104,7 +104,7 @@ python scripts/isaac-sim/benchmark_navigation.py --world demo-office --world ref
 
 In the [recorded simulation runs](docs/guides/ISAAC_SIM.md#every-world-in-the-tree-one-command),
 three of eight generated or reconstructed scenes supported map building, Nav2
-planning and a simulated robot drive. [None of the eight](docs/guides/NAVIGATION_VALIDATION.md)
+planning and a simulated robot drive. [None of the eight](docs/guides/ISAAC_SIM.md#what-the-eight-worlds-score)
 passed all five training checks. These tests describe simulated spaces.
 Generated geometry cannot establish where a real robot can safely travel.
 
@@ -208,7 +208,7 @@ world is saved, its map and route can be checked locally without another API cal
 ## Architecture
 
 [Explore the pipeline and world files](docs/development/WORLD_FORMAT.md) or
-[inspect the implementation](docs/development/IMPLEMENTATION.md).
+[inspect the implementation](src/modules).
 
 ## Configuration
 

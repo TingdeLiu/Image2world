@@ -89,7 +89,7 @@ python scripts/isaac-sim/benchmark_navigation.py --world demo-office --world ref
 
 办公室输出 `FAIL` 是预期的评测结果。脚本读取已有地图，不重新建图。
 项目此前的 [Isaac Sim 实验](docs/guides/ISAAC_SIM.md)中，8 个重建或生成场景里有 3 个跑通了建图、
-Nav2 规划和机器人仿真行走，尚无场景通过[全部 VLN 训练检查](docs/guides/NAVIGATION_VALIDATION.md)。
+Nav2 规划和机器人仿真行走，尚无场景通过[全部 VLN 训练检查](docs/guides/ISAAC_SIM.md#what-the-eight-worlds-score)。
 请勿用模型补出的通道直接指导实体机器人行走。
 
 ## 创建场景
