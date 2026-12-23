@@ -120,6 +120,8 @@ Uploading to World Labs requires a key and an explicit paid submission.
 | One walkthrough video | Local COLMAP + Nerfstudio Splatfacto | Multiple views of the same space. Preview, refine from a checkpoint, or publish the preview. |
 | 1–8 photos, optional prompt | [Cloud · Atlas](#world-labs-atlas) | Paid reconstruction with a collision mesh, a checked route and an occupancy map. |
 
+Tencent [Hy World 3](docs/development/HY_WORLD_3.md) is a candidate for editable scenes. Image2World does not yet support it.
+
 - **Local photo** · Follow the [backend setup](backend/README.md), including SHARP.
   The former SAM and TripoSR object pipeline is optional. First use may
   download several GB of weights. A CUDA GPU is recommended.

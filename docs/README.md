@@ -24,6 +24,7 @@
 | --- | --- |
 | Inspect or export a scene | [OpenUSD exporter](../scripts/usd-export/README.md) · [Blender and MCP](../scripts/mcp/README.md) |
 | Understand a world directory | [Architecture and file formats](development/WORLD_FORMAT.md) |
+| Evaluate editable scenes | [Tencent Hy World 3 evaluation plan](development/HY_WORLD_3.md) (proposed) |
 | Run a local server | [Configuration and access](development/CONFIGURATION.md) · [Tests and API examples](development/TESTING.md) |
 
 ## Keep personal data local

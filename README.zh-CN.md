@@ -96,6 +96,8 @@ Nav2 规划和机器人仿真行走，尚无场景通过[全部 VLN 训练检查
 
 如使用 [Atlas 云端重建](#多图与提示词)，可以直接跳到多图与提示词一节。
 
+腾讯 Hy World 3 是可编辑场景的候选模型，目前尚未接入。详见[评估计划](docs/development/HY_WORLD_3.md#中文摘要)。
+
 ### 准备本地推理服务
 
 本地单图路线需要 [Python 后端及 Apple SHARP](backend/README.md)，建议使用支持 CUDA 的 GPU。
